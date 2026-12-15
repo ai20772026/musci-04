@@ -17,6 +17,8 @@ struct SongComment: Decodable, Identifiable, Equatable {
     }
 
     let commentId: Int
+    // CUSTOM: coda02-port
+    let externalID: String?
     let user: Author
     let content: String
     let time: Double
@@ -27,12 +29,15 @@ struct SongComment: Decodable, Identifiable, Equatable {
     var date: Date { Date(timeIntervalSince1970: time / 1000) }
 
     private enum CodingKeys: String, CodingKey {
-        case commentId, user, content, time, likedCount, liked, beReplied
+        // CUSTOM: coda02-port
+        case commentId, externalID, user, content, time, likedCount, liked, beReplied
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         commentId = try c.decode(Int.self, forKey: .commentId)
+        // CUSTOM: coda02-port
+        externalID = try c.decodeIfPresent(String.self, forKey: .externalID)
         user = (try? c.decode(Author.self, forKey: .user))
             ?? Author(userId: 0, nickname: String(localized: "网易云用户"), avatarUrl: nil)
         content = try c.decodeIfPresent(String.self, forKey: .content) ?? ""
@@ -51,6 +56,15 @@ struct SongCommentsPage: Decodable {
     let hasMore: Bool?
 
     private enum CodingKeys: String, CodingKey { case comments, hotComments, total, more, hasMore }
+
+    // CUSTOM: coda02-port
+    init(comments: [SongComment], hotComments: [SongComment], total: Int?, more: Bool?, hasMore: Bool?) {
+        self.comments = comments
+        self.hotComments = hotComments
+        self.total = total
+        self.more = more
+        self.hasMore = hasMore
+    }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)

@@ -388,9 +388,8 @@ struct Coda02ExternalPluginAudioSource: AudioSource, Sendable {
         let track = Track(id: ExternalPluginTrackReference.localTrackID(pluginID: pluginID, remoteID: reference.remoteID),
                           name: query.title, externalPlugin: reference,
                           artists: artists, album: album, durationMS: query.durationMS)
-        let resolved = try await MainActor.run {
-            try await ExternalPluginRegistry.store(for: kind).resolveStream(for: track, quality: quality.rawValue)
-        }
+        let store = await ExternalPluginRegistry.store(for: kind)
+        let resolved = try await store.resolveStream(for: track, quality: quality.rawValue)
         return AudioSourceStream(url: resolved.url, quality: quality,
                                  bitrate: resolved.bitRate, title: resolved.type)
     }

@@ -87,10 +87,15 @@ struct ExternalPluginSongSearchView: View {
     private var visiblePages: [(page: ExternalPluginSearchPage, pageTracks: [Track])] {
         var knownTracks = existingTracks
         return pages.map { page in
-            let tracks = page.tracks.filter { candidate in
-                guard !knownTracks.contains(where: {
-                    $0.identityKey == candidate.identityKey || SearchIdentity.hasSameSong($0, candidate)
-                }) else { return false }
+            let tracks = page.tracks.filter { (candidate: Track) -> Bool in
+                let isDuplicate = knownTracks.contains(where: { (existing: Track) in
+                    if existing.identityKey == candidate.identityKey { return true }
+                    guard let existingIdentity = SearchIdentity.song(existing),
+                          let candidateIdentity = SearchIdentity.song(candidate) else { return false }
+                    return existingIdentity.matches(candidateIdentity)
+                        && candidateIdentity.matches(existingIdentity)
+                })
+                guard !isDuplicate else { return false }
                 knownTracks.append(candidate)
                 return true
             }

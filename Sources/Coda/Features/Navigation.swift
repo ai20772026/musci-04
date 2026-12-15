@@ -151,6 +151,8 @@ enum Destination: Hashable {
     // CUSTOM: coda02-port
     case coda02LocalFavorites, coda02LocalAlbumFavorites
     // CUSTOM: coda02-port
+    case providerPlaylistCategories(MusicProvider)
+    // CUSTOM: coda02-port
     #if os(iOS)
     case externalPluginMedia(ExternalPluginMediaReference)
     case externalPluginBrowse(ExternalPluginBrowseReference)
@@ -266,6 +268,9 @@ struct DestinationsModifier: ViewModifier {
             Coda02LocalFavoritesView()
         case .coda02LocalAlbumFavorites:
             Coda02LocalAlbumFavoritesView()
+        // CUSTOM: coda02-port
+        case .providerPlaylistCategories(let provider):
+            ProviderPlaylistCategoriesView(provider: provider)
         // CUSTOM: coda02-port
         #if os(iOS)
         case .externalPluginMedia(let reference):

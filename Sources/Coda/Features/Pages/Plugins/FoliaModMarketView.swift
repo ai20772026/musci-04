@@ -22,8 +22,8 @@ struct FoliaModMarketView: View {
                             Text("\(mod.manifest.id) · \(mod.manifest.version)")
                                 .font(Theme.Typography.caption)
                                 .foregroundStyle(.secondary)
-                            if let providers = FoliaModSourceAdapter.providers(in: mod.manifest).map(\.name),
-                               !providers.isEmpty {
+                            let providers = FoliaModSourceAdapter.providers(in: mod.manifest).map(\.name)
+                            if !providers.isEmpty {
                                 Text("音源适配：\(providers.joined(separator: "、"))")
                                     .font(Theme.Typography.caption)
                                     .foregroundStyle(.secondary)

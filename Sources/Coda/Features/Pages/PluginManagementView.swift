@@ -426,129 +426,12 @@ struct PluginManagementView: View {
         var body: some View {
             NavigationStack {
                 Form {
-                    Section(plugin.name) {
-                        NavigationLink(destination: ExternalPluginBrowseView(reference: .init(
-                            pluginID: plugin.id, pluginKind: store.kind,
-                            page: "__home__", title: plugin.name, payload: nil
-                        ))) {
-                            Label("浏览音源内容", systemImage: "square.grid.2x2")
-                        }
-                        .disabled(!plugin.isEnabled)
-                        ForEach(plugin.settings) { setting in
-                            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
-                                settingInput(for: setting)
-                                if let help = setting.help, !help.isEmpty {
-                                    Text(help)
-                                        .font(Theme.Typography.caption)
-                                        .foregroundStyle(.secondary)
-                                }
-                                if let link = setting.link,
-                                   let url = URL(string: link),
-                                   ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
-                                    Link("获取设置值", destination: url)
-                                        .font(Theme.Typography.caption)
-                                }
-                            }
-                        }
-                    }
-
+                    pluginDetailsSection
                     if store.kind == .musicFree {
-                        Section("导入单曲或歌单") {
-                            TextField("粘贴歌曲或歌单链接", text: $mediaURL)
-                                #if os(iOS)
-                                .keyboardType(.URL)
-                                .textInputAutocapitalization(.never)
-                                #endif
-                                .autocorrectionDisabled()
-                            Button("识别并播放单曲") {
-                                Task { await importMusicFreeMedia(isPlaylist: false) }
-                            }
-                            .disabled(isImportingMedia || !plugin.isEnabled
-                                      || mediaURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            Button("识别并播放歌单") {
-                                Task { await importMusicFreeMedia(isPlaylist: true) }
-                            }
-                            .disabled(isImportingMedia || !plugin.isEnabled
-                                      || mediaURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                            if isImportingMedia { ProgressView() }
-                            if let accountError {
-                                Text(accountError)
-                                    .font(Theme.Typography.caption)
-                                    .foregroundStyle(.red)
-                            }
-                        }
+                        musicFreeImportSection
                     }
-
                     if plugin.manifest != nil {
-                        Section("MyGo 账户") {
-                            NavigationLink(destination: ExternalPluginLibraryView(pluginID: plugin.id, store: store)) {
-                                Label("打开 MyGo 资料库", systemImage: "books.vertical")
-                            }
-                            if store.supportsAccount(plugin.id) {
-                                LabeledContent("当前账户", value: accountLabel)
-                            }
-                            if let error = accountError {
-                                Text(error)
-                                    .font(Theme.Typography.caption)
-                                    .foregroundStyle(.red)
-                            }
-                            if accountLabel == "未登录", store.supportsSignIn(plugin.id) {
-                                Button("登录插件账户") {
-                                    Task { await updateAccount() }
-                                }
-                                .disabled(isSigningIn || !plugin.isEnabled)
-                            } else if accountLabel != "未登录",
-                                      accountLabel != "正在读取…",
-                                      store.supportsSignOut(plugin.id) {
-                                Button("退出插件账户") {
-                                    Task { await updateAccount() }
-                                }
-                                .disabled(isSigningIn || !plugin.isEnabled)
-                            }
-                            if let error = store.favoriteErrors[plugin.id] {
-                                Text("收藏状态读取失败：\(error)")
-                                    .font(Theme.Typography.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                            Button("刷新我的收藏") {
-                                Task { await loadLikedTracks(reset: true) }
-                            }
-                            .disabled(isLoadingLiked || !plugin.isEnabled)
-                            ForEach(store.likedTracks[plugin.id] ?? []) { track in
-                                HStack {
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(track.name).lineLimit(1)
-                                        Text(track.artistNames)
-                                            .font(Theme.Typography.caption)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(1)
-                                    }
-                                    Spacer()
-                                    Button {
-                                        PlayerService.shared.play(tracks: [track], source: .none)
-                                    } label: {
-                                        Image(systemName: "play.fill")
-                                    }
-                                    .buttonStyle(.borderless)
-                                    Button {
-                                        Task { await AccountStore.shared.toggleLike(track) }
-                                    } label: {
-                                        Image(systemName: "heart.fill")
-                                            .foregroundStyle(.pink)
-                                    }
-                                    .buttonStyle(.borderless)
-                                }
-                            }
-                            if store.likedMore[plugin.id] == true {
-                                Button("加载更多收藏") {
-                                    Task { await loadLikedTracks(reset: false) }
-                                }
-                                .disabled(isLoadingLiked || !plugin.isEnabled)
-                            }
-                            if isLoadingLiked {
-                                ProgressView()
-                            }
-                        }
+                        myGoAccountSection
                     }
                 }
                 .navigationTitle("插件设置")
@@ -587,6 +470,136 @@ struct PluginManagementView: View {
             }
             .sheet(item: $signInPrompt) { prompt in
                 ExternalPluginSignInPromptSheet(prompt: prompt)
+            }
+        }
+
+        // CUSTOM: coda02-port
+        private var pluginDetailsSection: some View {
+            Section(plugin.name) {
+                NavigationLink(destination: ExternalPluginBrowseView(reference: .init(
+                    pluginID: plugin.id, pluginKind: store.kind,
+                    page: "__home__", title: plugin.name, payload: nil
+                ))) {
+                    Label("浏览音源内容", systemImage: "square.grid.2x2")
+                }
+                .disabled(!plugin.isEnabled)
+                ForEach(plugin.settings) { setting in
+                    VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                        settingInput(for: setting)
+                        if let help = setting.help, !help.isEmpty {
+                            Text(help)
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        if let link = setting.link,
+                           let url = URL(string: link),
+                           ["http", "https"].contains(url.scheme?.lowercased() ?? "") {
+                            Link("获取设置值", destination: url)
+                                .font(Theme.Typography.caption)
+                        }
+                    }
+                }
+            }
+        }
+
+        private var musicFreeImportSection: some View {
+            Section("导入单曲或歌单") {
+                TextField("粘贴歌曲或歌单链接", text: $mediaURL)
+                    #if os(iOS)
+                    .keyboardType(.URL)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                    .autocorrectionDisabled()
+                Button("识别并播放单曲") {
+                    Task { await importMusicFreeMedia(isPlaylist: false) }
+                }
+                .disabled(isImportingMedia || !plugin.isEnabled
+                          || mediaURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                Button("识别并播放歌单") {
+                    Task { await importMusicFreeMedia(isPlaylist: true) }
+                }
+                .disabled(isImportingMedia || !plugin.isEnabled
+                          || mediaURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                if isImportingMedia { ProgressView() }
+                if let accountError {
+                    Text(accountError)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(.red)
+                }
+            }
+        }
+
+        private var myGoAccountSection: some View {
+            Section("MyGo 账户") {
+                NavigationLink(destination: ExternalPluginLibraryView(pluginID: plugin.id, store: store)) {
+                    Label("打开 MyGo 资料库", systemImage: "books.vertical")
+                }
+                if store.supportsAccount(plugin.id) {
+                    LabeledContent("当前账户", value: accountLabel)
+                }
+                if let accountError {
+                    Text(accountError)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(.red)
+                }
+                if accountLabel == "未登录", store.supportsSignIn(plugin.id) {
+                    Button("登录插件账户") {
+                        Task { await updateAccount() }
+                    }
+                    .disabled(isSigningIn || !plugin.isEnabled)
+                } else if accountLabel != "未登录",
+                          accountLabel != "正在读取…",
+                          store.supportsSignOut(plugin.id) {
+                    Button("退出插件账户") {
+                        Task { await updateAccount() }
+                    }
+                    .disabled(isSigningIn || !plugin.isEnabled)
+                }
+                if let error = store.favoriteErrors[plugin.id] {
+                    Text("收藏状态读取失败：\(error)")
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Button("刷新我的收藏") {
+                    Task { await loadLikedTracks(reset: true) }
+                }
+                .disabled(isLoadingLiked || !plugin.isEnabled)
+                ForEach(store.likedTracks[plugin.id] ?? []) { track in
+                    likedTrackRow(track)
+                }
+                if store.likedMore[plugin.id] == true {
+                    Button("加载更多收藏") {
+                        Task { await loadLikedTracks(reset: false) }
+                    }
+                    .disabled(isLoadingLiked || !plugin.isEnabled)
+                }
+                if isLoadingLiked { ProgressView() }
+            }
+        }
+
+        private func likedTrackRow(_ track: Track) -> some View {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(track.name).lineLimit(1)
+                    Text(track.artistNames)
+                        .font(Theme.Typography.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer()
+                Button {
+                    PlayerService.shared.play(tracks: [track], source: .none)
+                } label: {
+                    Image(systemName: "play.fill")
+                }
+                .buttonStyle(.borderless)
+                Button {
+                    Task { await AccountStore.shared.toggleLike(track) }
+                } label: {
+                    Image(systemName: "heart.fill")
+                        .foregroundStyle(.pink)
+                }
+                .buttonStyle(.borderless)
             }
         }
 

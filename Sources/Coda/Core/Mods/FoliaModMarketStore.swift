@@ -1,5 +1,6 @@
 // CUSTOM: folia-mod-port
 import Combine
+import CryptoKit
 import Foundation
 
 @MainActor

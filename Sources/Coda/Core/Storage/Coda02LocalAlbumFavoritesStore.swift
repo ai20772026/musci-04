@@ -32,6 +32,10 @@ final class Coda02LocalAlbumFavoritesStore: ObservableObject {
         } catch { loadError = error.localizedDescription }
     }
 
+    func contains(albumID: Int, provider: MusicProvider) -> Bool {
+        albums.contains { $0.albumID == albumID && $0.provider == provider }
+    }
+
     func toggle(_ album: Coda02LocalAlbumFavorite) throws {
         var updated = albums
         if let index = updated.firstIndex(where: { $0.id == album.id }) {

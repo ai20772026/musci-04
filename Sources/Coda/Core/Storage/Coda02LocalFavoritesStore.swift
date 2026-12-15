@@ -23,7 +23,7 @@ final class Coda02LocalFavoritesStore: ObservableObject {
     }
 
     func contains(_ track: Track) -> Bool {
-        tracks.contains { $0.identityKey == track.identityKey }
+        tracks.contains(where: { $0.identityKey == track.identityKey })
     }
 
     func toggle(_ track: Track) throws {
@@ -45,7 +45,10 @@ final class Coda02LocalFavoritesStore: ObservableObject {
     }
 
     func remove(_ track: Track) throws {
-        try save(tracks.filter { $0.identityKey != track.identityKey })
+        let remaining = tracks.filter { (favorite: Track) -> Bool in
+            favorite.identityKey != track.identityKey
+        }
+        try save(remaining)
     }
 
     private func save(_ updated: [Track]) throws {

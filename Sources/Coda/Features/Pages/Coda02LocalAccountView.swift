@@ -192,9 +192,14 @@ private struct Coda02LocalProfileEditor: View {
                         guard let item else { return }
                         Task {
                             if let data = try? await item.loadTransferable(type: Data.self),
-                               let image = UIImage(data: data),
-                               let thumb = image.prepareThumbnail(of: CGSize(width: 512, height: 512)) {
-                                avatarPhoto = thumb.pngData() ?? data
+                               let image = UIImage(data: data) {
+                                let thumbnail: UIImage? = await withCheckedContinuation { continuation in
+                                    image.prepareThumbnail(of: CGSize(width: 512, height: 512)) {
+                                        continuation.resume(returning: $0)
+                                    }
+                                }
+                                guard let thumbnail else { return }
+                                avatarPhoto = thumbnail.pngData() ?? data
                             }
                         }
                     }

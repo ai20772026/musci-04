@@ -276,7 +276,7 @@ final class SearchSession: ObservableObject {
         case plugin(ExternalPluginKind, String)
         #endif
 
-        var title: String {
+        @MainActor var title: String {
             switch self {
             case .all: return String(localized: "综合")
             case .platform(let provider): return provider.shortName

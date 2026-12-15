@@ -108,7 +108,8 @@ struct ExternalPluginCatalogSearchView: View {
                     }) else { return false }
                     albumIdentities.append(identity)
                 case .artist:
-                    guard let identity = SearchIdentity.artist(named: item.reference.title) else { return true }
+                    let artist = ArtistSummary(id: 0, name: item.reference.title, picUrl: nil)
+                    guard let identity = SearchIdentity.artist(artist) else { return true }
                     guard !artistIdentities.contains(where: {
                         $0.matches(identity) && identity.matches($0)
                     }) else { return false }

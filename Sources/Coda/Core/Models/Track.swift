@@ -60,6 +60,10 @@ struct Track: Codable, Hashable, Identifiable {
 
     /// The platform this song comes from.
     var provider: MusicProvider { platformSong.flatMap { MusicProvider(rawValue: $0.source.rawValue) } ?? .netease }
+    // CUSTOM: coda02-port
+    var identityKey: String {
+        externalPlugin?.identityKey ?? "\(provider.rawValue):\(id)"
+    }
     var artistNames: String { artists.map(\.name).joined(separator: " / ") }
     var duration: TimeInterval { TimeInterval(durationMS) / 1000 }
     var subtitle: String? { transNames.first ?? alias.first }

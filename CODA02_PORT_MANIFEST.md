@@ -14,6 +14,7 @@
 |---|---|---|
 | 推荐页 | 原有 `Sources/Coda/Features/Home/HomeView.swift` 及 Coda-09 主干页面保持不变 | 保留 Coda-09 现有推荐页及共享平台接口，不替换为 Coda-02 整体实现 |
 | 探索页 | `Sources/Coda/Features/Explore/Coda02ExploreView.swift` | 新增独立探索页；按聚合平台展示推荐、分类和排行榜，并接入已启用的 MusicFree/MyGo 插件入口 |
+| 平台歌单分类 | `Sources/Coda/Features/Explore/ProviderPlaylistCategoriesView.swift`、`Sources/Coda/Features/Navigation.swift` | 新增平台推荐歌单及分类入口；分类列表沿用 Coda-09 平台探索目录 |
 | 搜索页 | `Sources/Coda/Features/Pages/SearchView.swift`、`Sources/Coda/Features/Coda02SearchHistory.swift` | 保留 Coda-09 聚合搜索、单平台搜索和分类搜索模型；新增搜索历史、最近 10 条记录、清空和删除交互 |
 | 音乐库页及横屏模式 | 原有 `Sources/Coda/Features/Pages/LibraryView.swift` 和 Coda-09 横屏导航保持不变 | 保留 Coda-09 原有音乐库与横屏布局、数据刷新及平台接口，不整页替换 |
 | 我的页及本地账户 | `Sources/Coda/Features/Pages/Coda02LocalAccountView.swift` | 新增本地资料卡、头像、名称、签名编辑、本地收藏入口、已登录平台展示、下载/最近播放/设置入口和本地收藏导出 |
@@ -58,6 +59,7 @@
 以下 Coda-02 私有目的地已添加到 Coda-09 `Destination`：
 - `coda02LocalFavorites`
 - `coda02LocalAlbumFavorites`
+- `providerPlaylistCategories`
 - `externalPluginMedia`
 - `externalPluginBrowse`
 
