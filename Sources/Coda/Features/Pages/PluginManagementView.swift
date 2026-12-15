@@ -594,7 +594,7 @@ struct PluginManagementView: View {
                 }
                 .buttonStyle(.borderless)
                 Button {
-                    Task { await AccountStore.shared.toggleLike(track) }
+                    Task { await AccountStore.shared.toggleLike(trackID: track.id) }
                 } label: {
                     Image(systemName: "heart.fill")
                         .foregroundStyle(.pink)

@@ -237,14 +237,14 @@ struct AlbumDetailView: View {
                     // CUSTOM: coda02-port
                     Button(Coda02LocalAlbumFavoritesStore.shared.contains(albumID: albumID, provider: provider) ? "移除本地收藏专辑" : "添加到本地收藏专辑",
                            systemImage: "square.stack") {
-                        guard let album else { return }
+                        guard let currentAlbum = album else { return }
                         let favorite = Coda02LocalAlbumFavorite(
-                            albumID: album.id,
+                            albumID: currentAlbum.id,
                             provider: provider,
-                            name: album.name,
-                            artistName: album.artist?.name ?? "",
-                            coverURL: album.picUrl,
-                            publishTime: album.publishTime
+                            name: currentAlbum.name,
+                            artistName: currentAlbum.artist?.name ?? "",
+                            coverURL: currentAlbum.picUrl,
+                            publishTime: currentAlbum.publishTime
                         )
                         do { try Coda02LocalAlbumFavoritesStore.shared.toggle(favorite); ToastCenter.shared.show("已更新本地收藏专辑") }
                         catch { ToastCenter.shared.show(error.localizedDescription) }
