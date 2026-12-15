@@ -25,7 +25,7 @@ struct Coda02ExploreView: View {
                         EmptyView()
                     case .plugin(let kind, let pluginID):
                         #if os(iOS)
-                        pluginSection(platform.name, kind: kind, pluginID: pluginID)
+                        pluginSection(name: platform.name, kind: kind, pluginID: pluginID)
                         #else
                         EmptyView()
                         #endif
@@ -46,7 +46,9 @@ struct Coda02ExploreView: View {
     }
 
     private func providerSection(_ provider: MusicProvider) -> some View {
-        let playlistSlots = provider.homeDiscoverySlots.filter { !$0.showsSongRows && $0 != .radios }
+        let playlistSlots = provider.homeDiscoverySlots.filter {
+            !provider.showsSongRows($0) && $0 != .radios
+        }
         let recommendationTitle: LocalizedStringKey
         let recommendationDestination: Destination
         if let first = playlistSlots.first {

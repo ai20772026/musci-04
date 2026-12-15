@@ -306,9 +306,12 @@ enum LXMCPlaylistArchive {
         guard let raw = value as? String else { return nil }
         let parts = raw.split(separator: ":", omittingEmptySubsequences: false)
         if (2...3).contains(parts.count), let last = Double(parts.last ?? ""), last >= 0 {
-            let leading = parts.dropLast().compactMap(Int.init)
+            let leading = parts.dropLast().compactMap { value in Int(value) }
             guard leading.count == parts.count - 1 else { return nil }
-            let seconds = leading.reduce(0.0) { $0 * 60 + Double($1) } * 60 + last
+            let leadingSeconds = leading.reduce(0.0) { partial, value in
+                partial * 60 + Double(value)
+            }
+            let seconds = leadingSeconds * 60 + last
             return Int((seconds * 1_000).rounded())
         }
         guard let number = Double(raw), number.isFinite, number >= 0 else { return nil }
