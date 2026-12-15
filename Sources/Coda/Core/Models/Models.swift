@@ -413,6 +413,8 @@ struct LyricContributor: Codable {
 struct SongURLData: Decodable, Hashable {
     let id: Int
     let url: String?
+    // CUSTOM: coda02-port
+    let headers: [String: String]?
     let br: Int
     let size: Int
     let type: String?
@@ -450,13 +452,14 @@ struct SongURLData: Decodable, Hashable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case id, url, br, size, type, level, fee, freeTrialInfo, time, code, md5
+        case id, url, headers, br, size, type, level, fee, freeTrialInfo, time, code, md5
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
         url = try? c.decode(String.self, forKey: .url)
+        headers = try? c.decode([String: String].self, forKey: .headers)
         br = (try? c.decode(Int.self, forKey: .br)) ?? 0
         size = (try? c.decode(Int.self, forKey: .size)) ?? 0
         type = try? c.decode(String.self, forKey: .type)
@@ -467,6 +470,33 @@ struct SongURLData: Decodable, Hashable {
         time = (try? c.decode(Int.self, forKey: .time)) ?? 0
         code = try? c.decode(Int.self, forKey: .code)
         md5 = try? c.decode(String.self, forKey: .md5)
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id && lhs.url == rhs.url && lhs.headers == rhs.headers
+            && lhs.br == rhs.br && lhs.size == rhs.size && lhs.type == rhs.type
+            && lhs.level == rhs.level && lhs.reportedLevel == rhs.reportedLevel
+            && lhs.fee == rhs.fee && lhs.freeTrialInfo == rhs.freeTrialInfo
+            && lhs.time == rhs.time && lhs.code == rhs.code && lhs.md5 == rhs.md5
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(url)
+        for (key, value) in (headers ?? [:]).sorted(by: { $0.key < $1.key }) {
+            hasher.combine(key)
+            hasher.combine(value)
+        }
+        hasher.combine(br)
+        hasher.combine(size)
+        hasher.combine(type)
+        hasher.combine(level)
+        hasher.combine(reportedLevel)
+        hasher.combine(fee)
+        hasher.combine(freeTrialInfo)
+        hasher.combine(time)
+        hasher.combine(code)
+        hasher.combine(md5)
     }
 }
 

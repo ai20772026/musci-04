@@ -128,13 +128,16 @@ struct LibraryView: View {
     }
 
     private var accountHeader: some View {
-        LibraryAccountHeader(
+        Coda02LibraryAccountHeader(
             entries: LibraryAccountEntry.enabled,
+            loginProvider: account.provider,
             hasCloud: aggregate.hasCloud,
             onLogin: { showLogin = true },
             onCloud: { openPhoneShortcut(.cloud) },
             onRecents: { openPhoneShortcut(.recents, requiresLogin: false) },
             onDownloads: { openPhoneShortcut(.downloaded, requiresLogin: false) },
+            showsRecents: false,
+            showsDownloads: false,
             extras: profileExtras
         )
     }
@@ -149,6 +152,9 @@ struct LibraryView: View {
 
     private var profileExtras: [LibraryShortcut] {
         var extras: [LibraryShortcut] = []
+        extras.append(LibraryShortcut(title: String(localized: "账号管理"), icon: "person.2") {
+            openDestination(.sidebar(.account))
+        })
         if !aggregate.providers.isEmpty {
             extras.append(LibraryShortcut(title: String(localized: "我的收藏"), icon: "star") {
                 openPhoneShortcut(.collections, requiresLogin: false)

@@ -109,10 +109,10 @@ private struct AggregateFeaturedRow: View, Equatable {
                                     .accessibilityElement(children: .ignore)
                                     .accessibilityLabel("正在加载推荐卡片")
                             } else {
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: Theme.Spacing.control)],
-                                          spacing: Theme.Spacing.control) {
+                                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
+                                          spacing: Theme.Spacing.small) {
                                     ForEach(providerFeatures) { feature in
-                                        AggregateFeatureCard(feature: feature).equatable()
+                                        Coda02AggregateFeatureOption(feature: feature)
                                     }
                                 }
                             }
@@ -133,11 +133,147 @@ private struct AggregateFeaturedRow: View, Equatable {
                     }
                     .accessibilityIdentifier("aggregate-feature-provider-\(provider.rawValue)")
                 }
+                // CUSTOM: coda02-port
+                #if os(iOS)
+                AggregateBilibiliFeatureCard()
+                #endif
             }
             .padding(.horizontal, phoneLayout.contentInset)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("aggregateFeaturedRow")
+    }
+}
+
+// CUSTOM: coda02-port
+#if os(iOS)
+private struct AggregateBilibiliFeatureCard: View {
+    private struct Option: Identifiable {
+        let title: String
+        let icon: String
+        let query: String?
+        var id: String { title }
+    }
+
+    private let options = [
+        Option(title: "每日音乐推荐", icon: "sun.max.fill", query: "每日音乐推荐"),
+        Option(title: "宝藏音乐推荐", icon: "sparkles", query: "宝藏音乐推荐"),
+        Option(title: "热门歌曲", icon: "flame.fill", query: "热门歌曲"),
+        Option(title: "宝藏神曲", icon: "music.note", query: "宝藏神曲"),
+        Option(title: "音乐合集", icon: "square.stack.fill", query: "音乐合集"),
+        Option(title: "其他探索", icon: "magnifyingglass", query: nil),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+            Text("比站")
+                .font(Theme.Typography.cardTitle)
+                .lineLimit(1)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
+                      spacing: Theme.Spacing.small) {
+                ForEach(options) { option in
+                    NavigationLink(value: Destination.bilibiliExploreSearch(option.query)) {
+                        VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                            Image(systemName: option.icon)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.white)
+                            Text(option.title)
+                                .font(Theme.Typography.caption.weight(.medium))
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                        .padding(.horizontal, Theme.Spacing.small)
+                        .background(.white.opacity(0.16),
+                                    in: RoundedRectangle(cornerRadius: Theme.Radius.standard))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: Theme.Radius.standard)
+                                .strokeBorder(.white.opacity(0.16), lineWidth: 0.5)
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.standard))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("比站，\(option.title)")
+                }
+            }
+        }
+        .padding(Theme.Spacing.component)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .foregroundStyle(.white)
+        .background { Coda02BilibiliFlowingCardBackground() }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous)
+                .strokeBorder(.white.opacity(0.28), lineWidth: 0.5)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("aggregate-feature-provider-bilibili")
+    }
+}
+#endif
+
+// CUSTOM: coda02-port
+private struct Coda02AggregateFeatureOption: View {
+    let feature: AggregateFeature
+    @Environment(\.openDestination) private var openDestination
+    private let player = PlayerService.shared
+
+    var body: some View {
+        Button(action: perform) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(.white)
+                Text(feature.headline)
+                    .font(Theme.Typography.caption.weight(.medium))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            .padding(.horizontal, Theme.Spacing.small)
+            .background(.white.opacity(0.16),
+                        in: RoundedRectangle(cornerRadius: Theme.Radius.standard))
+            .overlay {
+                RoundedRectangle(cornerRadius: Theme.Radius.standard)
+                    .strokeBorder(.white.opacity(0.16), lineWidth: 0.5)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.standard))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(feature.provider.name)，\(feature.headline)")
+    }
+
+    private var icon: String {
+        switch feature.action {
+        case .fm: return "waveform"
+        case .qqScene: return "sparkles"
+        case .qishuiScene: return "wand.and.stars"
+        case .open(.daily): return "sun.max.fill"
+        case .open(.radarPlaylist): return "dot.radiowaves.left.and.right"
+        case .open(.playlist): return "music.note.list"
+        default: return "sparkles"
+        }
+    }
+
+    private func perform() {
+        switch feature.action {
+        case .open(let destination):
+            if feature.tracks.isEmpty, let id = feature.playlistID {
+                player.play(context: .playlist(id: id, name: feature.headline))
+            } else if !feature.tracks.isEmpty {
+                player.play(tracks: feature.tracks, source: .none)
+            } else {
+                openDestination(destination)
+            }
+        case .fm(let provider):
+            player.startFM(provider: provider)
+        case .qqScene:
+            player.startFM(provider: .qq, qqScene: .guessYouLike)
+        case .qishuiScene:
+            player.playQishuiScene(.defaultRecommendation)
+        }
     }
 }
 

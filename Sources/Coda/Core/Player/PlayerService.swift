@@ -950,6 +950,8 @@ final class PlayerService: ObservableObject {
             var durationMS: Int?
             var trial = false
             var external: ResolvedAudioSource?
+            // CUSTOM: coda02-port
+            var requestHeaders: [String: String] = [:]
             if case .custom(let pin)? = choice {
                 let resolved: ResolvedAudioSource
                 do {
@@ -966,6 +968,7 @@ final class PlayerService: ObservableObject {
                 url = resolved.url
                 served = resolved.quality?.rawValue
                 external = resolved
+                requestHeaders = resolved.headers
             } else if let (sourceID, wanted) = replacementTarget(choice) {
                 // A gray track switches tiers on the source that is serving
                 // it; a chosen platform is asked for the chosen tier.
@@ -984,6 +987,7 @@ final class PlayerService: ObservableObject {
                 url = resolved.url
                 served = resolved.quality?.rawValue
                 external = resolved
+                requestHeaders = resolved.headers
             } else {
                 let result: SongURLData?
                 if case .official(let level)? = choice {
@@ -1006,6 +1010,7 @@ final class PlayerService: ObservableObject {
                     return
                 }
                 url = platformURL
+                requestHeaders = data.headers ?? [:]
                 served = data.resolvedAudioQuality?.rawValue ?? data.level
                 qishuiOption = track.platformSong?.source == .qishui ? data.qishuiQualityOption : nil
                 bitrate = data.br > 0 ? data.br / 1000 : nil
@@ -1045,6 +1050,7 @@ final class PlayerService: ObservableObject {
             }
             let position = livePlaybackTime
             let previousURL = engine.sourceURL
+            let previousHeaders = engine.requestHeaders
             let previousQuality = servedQuality
             let previousQishuiQualityOption = servedQishuiQualityOption
             let previousBitrate = reportingBitrate
@@ -1084,7 +1090,7 @@ final class PlayerService: ObservableObject {
             streamOrigin = AudioCacheOrigin(sourceID: external?.id, pin: external?.pin)
             AudioSpectrum.shared.beginPreparing()
             let loaded = await loadResolvedURL(track, url: url, durationMS: durationMS,
-                generation: generation, resumeAt: position)
+                generation: generation, headers: requestHeaders, resumeAt: position)
             guard generation == resolveGeneration, currentTrack?.id == track.id else { return }
             if case .loaded = loaded {
                 scheduleLyricsResync()
@@ -1113,6 +1119,7 @@ final class PlayerService: ObservableObject {
                 let restored = await installResolvedAsset(AVURLAsset(url: previousURL), for: track,
                     generation: generation, durationMS: nil,
                     remoteURL: previousURL.isFileURL ? nil : previousURL,
+                    headers: previousHeaders,
                     cacheLease: previousCacheLease, offlineLease: previousOfflineLease,
                     resumeAt: position)
                 guard generation == resolveGeneration, currentTrack?.id == track.id else { return }
@@ -1701,7 +1708,8 @@ final class PlayerService: ObservableObject {
             isTrial = true
             ToastCenter.shared.show(String(localized: "VIP 歌曲，当前为试听片段"))
         }
-        _ = await loadResolvedURL(track, url: url, durationMS: data?.time, generation: generation, resumeAt: resumeAt)
+        _ = await loadResolvedURL(track, url: url, durationMS: data?.time, generation: generation,
+                                  headers: resolution.headers, resumeAt: resumeAt)
     }
 
     /// The song's cached copy when it is good enough for `goal`: it serves the
@@ -1785,7 +1793,7 @@ final class PlayerService: ObservableObject {
             isTrial = false
             openingExternalGeneration = generation
             let result = await loadResolvedURL(track, url: external.url, durationMS: nil,
-                                               generation: generation, resumeAt: resumeAt)
+                                               generation: generation, headers: external.headers, resumeAt: resumeAt)
             if openingExternalGeneration == generation { openingExternalGeneration = nil }
             guard case .failed = result else { return nil }
             let loadError = engine.error
@@ -1796,7 +1804,7 @@ final class PlayerService: ObservableObject {
                 isBuffering = true
                 let file: URL?
                 do {
-                    file = try await WholeFileDownload.fetch(external.url)
+                    file = try await WholeFileDownload.fetch(external.url, headers: external.headers)
                 } catch {
                     file = nil
                     PlaybackDiagnostics.note("load \(track.id) whole file failed: \(PlaybackFailure.describe(error))")
@@ -1869,6 +1877,7 @@ final class PlayerService: ObservableObject {
         url: URL,
         durationMS: Int?,
         generation: Int,
+        headers: [String: String] = [:],
         resumeAt: TimeInterval = 0
     ) async -> ResolvedURLLoadResult {
         // Skip a CDN host that just failed to connect (see NeteaseCDNHost).
@@ -1876,7 +1885,8 @@ final class PlayerService: ObservableObject {
 
         return await installResolvedAsset(
             AVURLAsset(url: remote), for: track, generation: generation,
-            durationMS: durationMS, remoteURL: remote.isFileURL ? nil : remote, resumeAt: resumeAt
+            durationMS: durationMS, remoteURL: remote.isFileURL ? nil : remote,
+            headers: headers, resumeAt: resumeAt
         )
     }
 
@@ -1956,6 +1966,7 @@ final class PlayerService: ObservableObject {
         generation: Int,
         durationMS: Int?,
         remoteURL: URL? = nil,
+        headers: [String: String] = [:],
         cacheLease: UUID? = nil,
         offlineLease: OfflinePlaybackLease? = nil,
         resumeAt: TimeInterval = 0
@@ -2004,7 +2015,8 @@ final class PlayerService: ObservableObject {
         let loadStart = Date()
         PlaybackDiagnostics.note("load \(track.id) \(asset.url.isFileURL ? "file" : (asset.url.host ?? "?")) "
             + "source=\(sourceID?.rawValue ?? "official") quality=\(servedQuality ?? "?") at=\(Int(initialPosition))")
-        let loaded = await engine.load(asset.url, identifier: track.id, startAt: initialPosition,
+        // CUSTOM: coda02-port
+        let loaded = await engine.load(asset.url, identifier: track.id, headers: headers, startAt: initialPosition,
                                        autoplay: isPlaying, bufferDuration: extendedBuffer ? 16 : 8,
                                        startTimeout: asset.url.isFileURL ? nil : StreamAttempts.noDataTimeout)
         PlaybackDiagnostics.note("load \(track.id) \(loaded ? "playing" : "failed") in \(String(format: "%.1f", Date().timeIntervalSince(loadStart)))s"
@@ -2409,7 +2421,9 @@ final class PlayerService: ObservableObject {
             isPlaying: isPlaying && engine.state == .playing,
             repeatsCurrentSong: repeatMode == .one,
             outgoing: track,
-            outgoingSource: PlaybackSource(url: url, format: url.pathExtension.isEmpty ? nil : url.pathExtension),
+            // CUSTOM: coda02-port
+            outgoingSource: PlaybackSource(url: url, format: url.pathExtension.isEmpty ? nil : url.pathExtension,
+                                           headers: engine.requestHeaders),
             outgoingSourceIsLocal: url.isFileURL,
             outgoingDuration: duration,
             outgoingProgress: livePlaybackTime,
@@ -2487,6 +2501,7 @@ final class PlayerService: ObservableObject {
         let incoming = AutoMixIncomingSource(
             source: PlaybackSource(
                 url: remote, format: remote.pathExtension.isEmpty ? nil : remote.pathExtension,
+                headers: resolution.headers,
                 bufferDuration: !remote.isFileURL && [.lossless, .hires, .jyeffect, .sky, .jymaster].contains(quality)
                     ? 16 : 8),
             isLocal: remote.isFileURL,

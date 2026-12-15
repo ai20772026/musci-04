@@ -299,12 +299,12 @@ struct IOSMiniPlayerBar: View {
 
     private var trackSummary: some View {
         HStack(spacing: presentation.isInline ? 8 : 10) {
-            CachedAsyncImage(url: player.currentTrack?.album.picUrl?.resizedImageURL(128))
-                .frame(
-                    width: artworkSize,
-                    height: artworkSize
-                )
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.small, style: .continuous))
+            MiniPlayerArtwork(size: artworkSize)
+                #if os(iOS)
+                .nowPlayingTransitionSource(in: transitionNamespace)
+                #else
+                .modifier(NowPlayingZoomSourceReporter(cornerRadius: artworkSize / 2))
+                #endif
                 .shadow(color: .black.opacity(0.15), radius: 4, y: 1)
 
             VStack(alignment: .leading, spacing: 1) {
@@ -380,13 +380,14 @@ enum LandscapeShortcut: Hashable {
     case tab(IOSTab)
     case library(Destination)
 
-    static let leading: [LandscapeShortcut] = [.tab(.home), .tab(.search), .tab(.library)]
+    static let leading: [LandscapeShortcut] = [.tab(.home), .tab(.explore), .tab(.search), .tab(.library)]
     static let trailing: [LandscapeShortcut] = [.library(.cloud), .library(.recents), .library(.downloaded), .library(.collections)]
 
     var icon: String {
         switch self {
         case .tab(.home): return "house"
-        case .tab(.search): return "safari"
+        case .tab(.explore): return "safari"
+        case .tab(.search): return "magnifyingglass"
         case .tab(.library): return NavigationSymbol.library
         case .library(.cloud): return "icloud"
         case .library(.recents): return "clock"
@@ -398,7 +399,8 @@ enum LandscapeShortcut: Hashable {
     var title: String {
         switch self {
         case .tab(.home): return String(localized: "推荐")
-        case .tab(.search): return String(localized: "探索")
+        case .tab(.explore): return String(localized: "探索")
+        case .tab(.search): return String(localized: "搜索")
         case .tab(.library): return String(localized: "音乐库")
         case .library(.cloud): return String(localized: "云盘")
         case .library(.recents): return String(localized: "最近")
@@ -492,7 +494,7 @@ struct LandscapeChromeBar: View {
                         onSelect: choose
                     )
                     if usesAdaptivePlayer {
-                        AdaptiveCapsulePlayerBar(transitionNamespace: transitionNamespace)
+                        Coda02CapsulePlayerBar(transitionNamespace: transitionNamespace)
                             .frame(maxWidth: .infinity)
                     } else {
                         IOSMiniPlayerBar(presentation: .legacyOverlay, transitionNamespace: transitionNamespace)

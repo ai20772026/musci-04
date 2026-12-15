@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import CodaCore
 
-@Suite("Coda-02 and Folia portability")
+@Suite("Coda-02 portability")
 @MainActor
 struct PortedFeaturesTests {
     @Test func lxmcPlainJSONDecodesAndKeepsUnmatchedTracksLocal() throws {
@@ -30,32 +30,6 @@ struct PortedFeaturesTests {
         #expect(track.durationMS == 201_000)
     }
 
-    @Test func foliaSourceManifestRecognizesSearchCapability() {
-        let manifest = FoliaModManifest(
-            folium: 2,
-            id: "qq",
-            name: .init(values: ["": "QQ Music"]),
-            version: "1.0.0",
-            author: "Folia",
-            description: nil,
-            main: "index.cjs",
-            client: "client.mjs",
-            locales: nil,
-            assets: nil,
-            permissions: nil,
-            sources: [
-                .init(id: "qq", name: .init(en: "QQ Music"), requires: ["search@1"], keepForMatching: true,
-                      offByDefault: nil, enableNotice: nil),
-            ],
-            repository: nil,
-            bugs: nil,
-            depends: nil,
-            folia: nil
-        )
-        #expect(FoliaModSourceAdapter.supportsSearch(in: manifest))
-        #expect(FoliaModSourceAdapter.providers(in: manifest) == [.qq])
-    }
-
     @Test func localFavoritesKeepIdentityAndPersistAcrossInstances() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -72,36 +46,7 @@ struct PortedFeaturesTests {
         #expect(reopened.tracks.map(\.identityKey) == [track.identityKey])
     }
 
-    @Test func foliaMarketCategoriesAndBilibiliSourceAreRecognized() throws {
-        let entry = FoliaModCatalogEntry(
-            id: "lyrics-demo",
-            name: "Lyrics Demo",
-            version: "1.0.0",
-            author: "Folia",
-            description: nil,
-            origin: "community",
-            channel: "release",
-            kind: "standard",
-            category: "歌词显示",
-            tags: ["lyrics"],
-            permissions: nil,
-            experimental: nil,
-            embedOrigins: nil,
-            depends: nil,
-            folia: nil,
-            digest: nil,
-            download: .init(url: try #require(URL(string: "https://example.com/mod.zip")),
-                            sha256: nil, size: nil, version: nil),
-            preview: nil,
-            owners: nil,
-            repository: nil,
-            bugs: nil,
-            readme: nil,
-            updatedAt: nil
-        )
-        #expect(FoliaModMarketCategory.lyricsDisplay.matches(entry))
-        #expect(!FoliaModMarketCategory.source.matches(entry))
-
+    @Test func bilibiliSourceIsRecognized() {
         let reference = ExternalPluginTrackReference(
             pluginID: "mygo",
             kind: .myGo,
@@ -112,4 +57,5 @@ struct PortedFeaturesTests {
         )
         #expect(reference.isBilibili)
     }
+
 }

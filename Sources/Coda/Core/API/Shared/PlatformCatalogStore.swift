@@ -565,6 +565,8 @@ final class PlatformCatalogStore {
             var object: [String: Any] = ["id": id, "time": stream.durationMS ?? Int(item.duration * 1000),
                                          "code": stream.url == nil ? 404 : 200]
             object["url"] = stream.url
+            // CUSTOM: coda02-port
+            if let headers = stream.headers { object["headers"] = headers }
             object["level"] = stream.level
             object["br"] = stream.bitrate
             object["size"] = stream.size

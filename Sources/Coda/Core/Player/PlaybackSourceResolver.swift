@@ -107,6 +107,8 @@ enum PlaybackSourceResolver {
         var official: Official?
 
         var isTrial: Bool { external == nil && data?.freeTrialInfo != nil }
+        // CUSTOM: coda02-port
+        var headers: [String: String] { external?.headers ?? data?.headers ?? [:] }
     }
 
     /// The failure shown when no source gave an address.

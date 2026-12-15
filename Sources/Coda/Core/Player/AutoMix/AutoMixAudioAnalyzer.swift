@@ -831,10 +831,12 @@ actor AutoMixAudioAnalyzer {
         let temporaryURL: URL
         let response: URLResponse
         do {
-            (temporaryURL, response) =
-                try await URLSession.shared.download(
-                    from: request.source.url
-                )
+            // CUSTOM: coda02-port
+            var downloadRequest = URLRequest(url: request.source.url)
+            for (name, value) in request.source.headers {
+                downloadRequest.setValue(value, forHTTPHeaderField: name)
+            }
+            (temporaryURL, response) = try await URLSession.shared.download(for: downloadRequest)
         } catch let error as URLError
             where error.code == .cancelled {
             throw CancellationError()

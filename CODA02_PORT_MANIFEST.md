@@ -12,8 +12,8 @@
 
 | 清单项目 | Coda-09 改动位置 | 移植逻辑 |
 |---|---|---|
-| 推荐页 | `Sources/Coda/Features/Home/HomeView.swift`、`Sources/Coda/Features/Home/AggregateHomeView.swift` | 按平台分组展示 Coda-02 风格推荐卡片，保留 Coda-09 数据接口、密集歌曲行、标题间距、封面圆角和流体封面动效 |
-| 探索页 | `Sources/Coda/Features/Explore/Coda02ExploreView.swift` | 按平台/插件展示推荐、其他歌单和排行榜；使用 Coda-02 的平台流体卡片、标题层级、页顶间距和卡片交互 |
+| 推荐页 | `Sources/Coda/Features/Home/HomeView.swift`、`Sources/Coda/Features/Home/AggregateHomeView.swift` | 按 Coda-02 原样分组展示平台推荐卡片，并加入比站每日音乐推荐、宝藏音乐推荐、热门歌曲、宝藏神曲、音乐合集和其他探索入口 |
+| 探索页 | `Sources/Coda/Features/Explore/Coda02ExploreView.swift` | 按平台、比站和插件展示推荐、其他歌单和排行榜；比站使用 Coda-02 的流体卡片、分类页、搜索页和播放入口 |
 | 平台歌单分类 | `Sources/Coda/Features/Explore/ProviderPlaylistCategoriesView.swift`、`Sources/Coda/Features/Navigation.swift` | 新增平台推荐歌单及分类入口；分类列表沿用 Coda-09 平台探索目录 |
 | 搜索页 | `Sources/Coda/Features/Pages/SearchView.swift`、`Sources/Coda/Features/Coda02SearchHistory.swift` | 搜索前后始终展示聚合/单平台作用域与分类胶囊；仅在未输入时展示搜索历史，提交后只显示对应结果 |
 | 音乐库页及横屏模式 | `Sources/Coda/Features/Pages/LibraryView.swift`、`Sources/Coda/Features/Pages/Coda02LibraryLandscapeView.swift`、`Sources/Coda/Features/Shared/ProfileDetailLayout.swift` | 移植收藏专辑 3D 横屏轮播、拖拽/辅助技术切换、指示器、流体背景和手机/ iPad 横屏切换 |
@@ -28,7 +28,10 @@
 | 清单项目 | Coda-09 改动位置 | 移植逻辑 |
 |---|---|---|
 | 播放手势和底部控件布局 | `Sources/Coda/Features/Player/NowPlayingArtworkGesture.swift`、`Sources/Coda/Features/Player/NowPlayingView.swift`、`Sources/Coda/Features/Player/PlayerBar.swift` | 移植封面点按/上滑/下滑/左右切歌手势、缩放透明度回弹和 Coda-02 五控件底部布局，保留 Coda-09 播放引擎 |
-| 导航栏及导航栏上方播放控件 | `Sources/Coda/Features/GlassTabBar.swift`、`Sources/Coda/Features/IOSMainWindow.swift`、`Sources/Coda/Features/MainWindow.swift` | 保留 Coda-02 的 5 标签、滑动选择、玻璃胶囊、mini player 与上方播放控件样式、动画和交互 |
+| 播放页分栏底部位置 | `Sources/Coda/Features/Player/NowPlayingView.swift`、`Sources/Coda/Features/Player/NowPlayingSplitGeometry.swift` | 完整态只保留进度条与五控件，辅助栏只保留播放模式和待播放；去除分栏音量行并按 Coda-02 间距计算封面/控件高度 |
+| 导航栏及导航栏上方播放控件 | `Sources/Coda/Features/GlassTabBar.swift`、`Sources/Coda/Features/Player/PlayerBar.swift`、`Sources/Coda/Features/IOSMainWindow.swift`、`Sources/Coda/Features/MainWindow.swift` | 保留 Coda-02 的 5 标签、滑动选择、玻璃胶囊；宽屏播放器复用胶囊式 dock 布局，封面使用共享 artwork transition source，实现进入/退出播放页缩放转场 |
+| 音乐库竖屏账号头部 | `Sources/Coda/Features/Pages/Coda02LibraryAccountHeader.swift`、`Sources/Coda/Features/Pages/LibraryView.swift` | 独立移植 Coda-02 账号头像堆叠、横向滑动/点按切换、账号名称和快捷操作；沿用 Coda-09 登录、云盘和更多菜单路由 |
+| 横屏左侧导航入口 | `Sources/Coda/Features/GlassTabBar.swift`、`Sources/Coda/Features/Navigation.swift`、`Sources/Coda/Features/SidebarView.swift`、`Sources/Coda/Features/MainWindow.swift` | 横屏快捷导航按“推荐、探索、搜索、音乐库”排列，探索使用独立目的地，不再复用搜索入口 |
 | iOS 26 与兼容 Tab | `Sources/Coda/Features/IOSMainWindow.swift` | 同时接入原生 iOS 26 Tab 和 iOS 16–25 自定义标签界面，保留现有 mini player、缩放及横屏底栏逻辑 |
 | 全局动效 | `Sources/Coda/Features/Shared/Coda02ProfileFluidBackground.swift`、`Sources/Coda/Features/Shared/Coda02PageBackgroundStyle.swift`、`Sources/Coda/Features/IOSMainWindow.swift`、`Sources/Coda/Features/MainWindow.swift`、Coda-09 现有动画令牌 | 启用流体背景时页面根视图透明、切页不闪现或消失；统一切换、淡入、弹簧和 reduced-motion 行为 |
 
@@ -40,6 +43,7 @@
 | 本地歌曲收藏存储 | `Sources/Coda/Core/Storage/Coda02LocalFavoritesStore.swift`、`Sources/Coda/Features/Shared/TrackList.swift` | 独立 JSON 本地存储；曲目菜单可添加或移除本地收藏；本地收藏页可播放可用曲目 |
 | 本地专辑收藏存储 | `Sources/Coda/Core/Storage/Coda02LocalAlbumFavoritesStore.swift`、`Sources/Coda/Features/Pages/Coda02LocalAlbumFavoritesView.swift`、`Sources/Coda/Features/Detail/AlbumDetailView.swift` | 独立 JSON 本地存储；专辑详情菜单可收藏或取消收藏；收藏页可跳转详情并移除 |
 | 本地曲目兼容 | `Sources/Coda/Core/Models/Track.swift` | 增加本地曲目 ID、身份键和 `isLocalOnly`，使 LXMC 未匹配曲目可持久化、展示和重新导出 |
+| Bilibili 插件平台 | `Plugins/bilibili/plugin.json`、`Plugins/bilibili/index.js`、`Plugins/bilibili.codaplugin`、`Sources/Coda/Features/Pages/Coda02BilibiliView.swift` | 按 Coda-09 插件格式实现 Bilibili 扫码登录、搜索、视频详情和音频播放；推荐页、探索页和搜索页只展示插件平台能力，不在宿主内实现 API |
 | 聚合搜索 | 原有 `SearchView.swift` 和 `Core/API/Shared/AggregateSearch.swift` 保持 Coda-09 模型 | 保留现有聚合搜索结果合并及失败平台提示 |
 | 单平台搜索 | 原有 Coda-09 搜索作用域与 `SearchSession.platform` 保持不变 | 保持平台单独搜索作用域 |
 | 分类搜索 | 原有 Coda-09 分类标签、结果分页和分类结果路由保持不变 | 保持综合、单曲、歌手、专辑、歌单分类能力 |
@@ -57,6 +61,11 @@
 | 外部插件播放路由 | `Sources/Coda/Core/Models/Track.swift`、`Sources/Coda/Core/Player/AudioSources/AudioSource.swift`、`Sources/Coda/Core/Player/AudioSources/AudioSourceResolver.swift` | 在 Coda-09 曲目模型中保留外部插件引用；解析时优先按插件远端 ID 路由流媒体，不替换 Coda-09 播放引擎 |
 | 插件兼容管理入口 | `Sources/Coda/Features/Pages/Plugins/PluginsView.swift` | 在现有 Coda-09 插件页中增加 MusicFree、MyGo 两个兼容插件管理入口 |
 | 歌单加载路由 | `Sources/Coda/Core/Storage/PlaylistContent.swift` | 详情和分片曲目加载显式按歌单所属平台进入作用域，避免聚合列表跳转后仍在当前平台加载 |
+
+## 已删除范围
+
+- 已删除 Folia 模组系统、市场、清单、分类、ZIP 安装、启停、登录适配和插件页入口。
+- 已删除对应 Folia 移植清单、CHANGELOG 条目和自检约束；Coda-09 不再包含 Folia 模组功能。
 
 ## 修复成功实现逻辑（合并参考）
 

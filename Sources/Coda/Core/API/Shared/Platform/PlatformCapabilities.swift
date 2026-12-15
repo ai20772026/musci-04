@@ -211,6 +211,8 @@ protocol PlatformComments: PlatformSongComments {
 /// report stay nil (the duration then comes from the song).
 struct PlatformStream {
     var url: String?
+    // CUSTOM: coda02-port
+    var headers: [String: String]? = nil
     var durationMS: Int? = nil
     var bitrate: Int? = nil
     var size: Int? = nil

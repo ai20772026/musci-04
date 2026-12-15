@@ -546,10 +546,11 @@ private struct AppleMusicCapsuleScrubber: View {
 }
 
 /// One row on Mac and iPad, fitted to the space remaining beside the sidebar.
-private struct DockedPlayerBar: View {
+struct DockedPlayerBar: View {
     @EnvironmentObject private var player: PlayerService
     @EnvironmentObject private var account: AccountStore
     @EnvironmentObject private var settings: SettingsManager
+    var transitionNamespace: Namespace.ID? = nil
 
     var body: some View {
         GeometryReader { proxy in
@@ -587,8 +588,8 @@ private struct DockedPlayerBar: View {
             #endif
         } label: {
             HStack(spacing: Theme.Spacing.control) {
-                CachedAsyncImage(url: player.currentTrack?.album.picUrl?.resizedImageURL(128))
-                    .modifier(PlayerArtworkFrame(size: 40, style: .dock))
+                MiniPlayerArtwork(size: 40)
+                    .nowPlayingTransitionSource(in: transitionNamespace)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(player.currentTrack?.name ?? String(localized: "未在播放"))
                         .font(Theme.Typography.trackTitle)
@@ -601,8 +602,10 @@ private struct DockedPlayerBar: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
+
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -660,6 +663,21 @@ private struct DockedPlayerBar: View {
 
     private var favoriteButton: some View {
         PlayerFavoriteButton(track: player.currentTrack, size: 22, side: 44)
+    }
+}
+
+// CUSTOM: coda02-port
+struct Coda02CapsulePlayerBar: View {
+    var transitionNamespace: Namespace.ID? = nil
+
+    var body: some View {
+        DockedPlayerBar(transitionNamespace: transitionNamespace)
+            .blocksTouchPassThrough(in: Capsule())
+            .modifier(FloatingGlassSurface(shape: Capsule(), interactive: true,
+                                           isZoomSource: transitionNamespace != nil))
+            .frame(height: LandscapeChromeBar.height)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("widePlayerCapsule")
     }
 }
 
@@ -967,7 +985,7 @@ struct IPadDockedPlayerBar: View {
     @Environment(\.nowPlayingTransitionNamespace) private var transitionNamespace
 
     var body: some View {
-        DockedPlayerBar()
+        DockedPlayerBar(transitionNamespace: transitionNamespace)
             .modifier(IPadFloatingSurface(isZoomSource: transitionNamespace != nil))
             .nowPlayingTransitionSource(in: transitionNamespace)
             .accessibilityIdentifier("iPadPlayerDock")

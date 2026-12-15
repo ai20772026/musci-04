@@ -7,6 +7,8 @@ struct PlaybackSource: Equatable, Sendable {
     let url: URL
     /// File extension or container name, for the analyzer's staged copy.
     let format: String?
+    // CUSTOM: coda02-port
+    var headers: [String: String] = [:]
     var bufferDuration: TimeInterval = 8
 }
 
@@ -60,6 +62,8 @@ final class AudioPlaybackEngine {
     var hasCurrentItem: Bool { activeDeck.hasCurrentItem }
     var isReady: Bool { activeDeck.isReady }
     var sourceURL: URL? { activeDeck.sourceURL }
+    // CUSTOM: coda02-port
+    var requestHeaders: [String: String] { activeDeck.requestHeaders }
     var channelCount: AVAudioChannelCount { activeDeck.channelCount }
     var currentPlaybackTime: TimeInterval? { activeDeck.currentPlaybackTime }
     var expectsPlaybackToContinue: Bool { wantsPlayback }
@@ -94,12 +98,14 @@ final class AudioPlaybackEngine {
     }
 
     func load(_ source: URL, identifier: Int? = nil,
+              headers: [String: String] = [:],
               startAt: TimeInterval = 0, autoplay: Bool = false, bufferDuration: TimeInterval = 8,
               startTimeout: TimeInterval? = nil) async -> Bool {
         controller.cancel(wantsPlayback: false)
         wantsPlayback = autoplay
         startClock()
-        return await activeDeck.load(source, identifier: identifier, startAt: startAt, autoplay: autoplay,
+        return await activeDeck.load(source, identifier: identifier, headers: headers,
+                                     startAt: startAt, autoplay: autoplay,
                                      bufferDuration: bufferDuration, startTimeout: startTimeout)
     }
 

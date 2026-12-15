@@ -27,10 +27,15 @@ extension View {
 }
 
 private struct PageFormRows: ViewModifier {
+    // CUSTOM: coda02-port
+    @AppStorage(Theme.pageBackgroundEnabledKey) private var pageBackgroundEnabled = false
+
     func body(content: Content) -> some View {
         #if os(iOS)
         if UIDevice.current.userInterfaceIdiom == .pad {
-            content.listRowBackground(Color(uiColor: .secondarySystemBackground))
+            content.listRowBackground(pageBackgroundEnabled
+                                      ? Color.clear
+                                      : Color(uiColor: .secondarySystemBackground))
         } else {
             content
         }
@@ -83,6 +88,8 @@ private struct PageGroupedFormStyle: FormStyle {
 private struct PageFormSection: View {
     let section: SectionConfiguration
     @Environment(\.colorScheme) private var colorScheme
+    // CUSTOM: coda02-port
+    @AppStorage(Theme.pageBackgroundEnabledKey) private var pageBackgroundEnabled = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -104,11 +111,11 @@ private struct PageFormSection: View {
                         }
                     }
                 }
-                .background(Theme.LikedMusic.surface(colorScheme),
+                .background(pageBackgroundEnabled ? Color.clear : Theme.LikedMusic.surface(colorScheme),
                             in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.07))
+                        .strokeBorder(Color.primary.opacity(pageBackgroundEnabled ? 0 : 0.07))
                 }
             }
             if !section.footer.isEmpty {

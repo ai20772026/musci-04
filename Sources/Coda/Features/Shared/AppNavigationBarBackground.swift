@@ -159,38 +159,16 @@ private struct AppRootNavigationTitle: ViewModifier {
     func body(content: Content) -> some View {
         content
             #if os(iOS)
-            // Still named for pushed pages' back buttons.
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(drawsTitle ? .inline : .large)
-            .environment(\.appTabRootTitle, drawsTitle ? title : nil)
-            .toolbar {
-                if drawsTitle {
-                    ToolbarItem(placement: .principal) {
-                        Text(title)
-                            .font(.headline)
-                            .opacity(mainTitleHidden ? 1 : 0)
-                            .animation(.easeInOut(duration: 0.2), value: mainTitleHidden)
-                            .accessibilityHidden(!mainTitleHidden)
-                    }
-                }
-            }
-            // While the title shows under the bar, the bar draws nothing over
-            // it, like UIKit's large-title scroll edge; one API for every release.
-            .toolbarBackground(drawsTitle && !mainTitleHidden ? .hidden : .automatic,
-                               for: .navigationBar)
+            // CUSTOM: coda02-port
+            // Page titles and the top blur are deliberately removed. The empty
+            // navigation title keeps UIKit's back-button and layout behavior.
+            .navigationTitle("")
+            .navigationBarTitleDisplayMode(.inline)
+            .environment(\.appTabRootTitle, nil)
+            .toolbarBackground(.hidden, for: .navigationBar)
             #else
-            .navigationTitle(compactWindowLayout ? "" : title)
-            .toolbar {
-                // AppKit's editor-style title moves leading when actions appear.
-                // Use the standard principal item for every compact root tab.
-                if compactWindowLayout && !player.showNowPlaying {
-                    ToolbarItem(placement: .principal) {
-                        Text(title)
-                            .font(.headline)
-                            .accessibilityAddTraits(.isHeader)
-                    }
-                }
-            }
+            .navigationTitle("")
+            .toolbar { }
             #endif
     }
 }
@@ -257,10 +235,7 @@ private struct PhoneNavigationGlass: ViewModifier {
     var phoneLayout = PhonePageLayout()
     @ViewBuilder
     func body(content: Content) -> some View {
-        if phoneLayout.isEnabled {
-            if #available(iOS 26.0, *) { content }
-            else { content.background(LegacyPhoneNavigationGlass(backgroundColor: backgroundColor)) }
-        } else { content }
+        content
     }
 }
 

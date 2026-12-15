@@ -430,7 +430,10 @@ extension ScriptPlatform: PlatformPlayback, PlatformAudioQualities, PlatformPlay
             if single { throw error }
             return .init(url: nil)
         }
-        return .init(url: ScriptAudioSource.stream(value)?.absoluteString, durationMS: value["durationMs"]?.int,
+        // CUSTOM: coda02-port
+        return .init(url: ScriptAudioSource.stream(value)?.absoluteString,
+                     headers: ScriptAudioSource.requestHeaders(value["headers"]),
+                     durationMS: value["durationMs"]?.int,
                      bitrate: value["bitrate"]?.int, size: value["size"]?.int, format: value["format"]?.string,
                      level: value["quality"]?.string ?? level)
     }

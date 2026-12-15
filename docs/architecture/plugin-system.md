@@ -269,9 +269,10 @@ enum ContentDecryption {
   ```js
   { url, quality: 'lossless', format: 'flac', encryption: { scheme: 'qmc', key: ekey } }
   { url, quality: 'lossless', encryption: { scheme: 'qishui', key: playAuth } }
+  { url, headers: { Referer: 'https://example.com/', 'User-Agent': '...' } }
   ```
 
-  音频文件不进 JS（iOS 无 JIT，几十 MB 在解释器里太慢），插件只交密钥。
+  `headers` 可选；宿主会在音频格式探测、流式播放与整文件回退下载时附加到音频 URL 请求。音频文件不进 JS（iOS 无 JIT，几十 MB 在解释器里太慢），插件只交密钥。
 - 歌词（两种都可以）：
   - 声明式：`lyrics@1.getLyrics` 返回 `{ main: { format: 'qrc', encrypted: true, text } }`，宿主解密后交给现有解析器；
   - 按需：插件自己调 `await coda.decrypt.lyrics('krc', payload)` 拿到明文，再做自己的处理。

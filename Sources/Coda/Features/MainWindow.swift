@@ -641,7 +641,7 @@ struct MainWindow: View {
         let scrollSection: SidebarItem = switch tab {
         case .home: .home
         // CUSTOM: coda02-port
-        case .explore: .account
+        case .explore: .explore
         case .search: .search
         case .library: .account
         // CUSTOM: coda02-port
@@ -874,6 +874,8 @@ struct MainWindow: View {
             switch item {
             case .home:
                 openShortcut(.tab(.home))
+            case .explore:
+                openShortcut(.tab(.explore))
             case .search:
                 openShortcut(.tab(.search))
             case .account:
@@ -1284,6 +1286,8 @@ struct SidebarDestinationView: View {
             DownloadedMusicView()
         case .home:
             HomeView()
+        case .explore:
+            Coda02ExploreView()
         case .fm:
             FMView()
         case .account:

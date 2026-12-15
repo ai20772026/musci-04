@@ -166,6 +166,9 @@ export interface AudioSource {
   bitrate?: number;
   size?: number;
   durationMs?: number;
+  // CUSTOM: coda02-port
+  /** Additional HTTP headers used when Coda opens this stream. */
+  headers?: Record<string, string>;
   /** The file is encrypted; Coda decrypts it while playing (`coda.decrypt.schemes()`). */
   encryption?: { scheme: 'qmc' | 'qishui'; key: string };
 }

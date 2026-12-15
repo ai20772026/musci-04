@@ -9,9 +9,9 @@ struct Coda02ExploreView: View {
         let activeProviders = Set(aggregate.browsingProviders)
         let platforms = AppPlatformRegistry.all().filter { platform in
             switch platform.source {
-            case .music(let provider): return activeProviders.contains(provider)
+            case .music(let provider):
+                return provider.rawValue == "bilibili" || activeProviders.contains(provider)
             case .plugin: return true
-            case .bilibili: return false
             }
         }
         ScenePreservingScrollView {
@@ -20,9 +20,15 @@ struct Coda02ExploreView: View {
                 ForEach(platforms) { platform in
                     switch platform.source {
                     case .music(let provider):
-                        providerSection(provider)
-                    case .bilibili:
-                        EmptyView()
+                        if provider.rawValue == "bilibili" {
+                            #if os(iOS)
+                            bilibiliSection
+                            #else
+                            EmptyView()
+                            #endif
+                        } else {
+                            providerSection(provider)
+                        }
                     case .plugin(let kind, let pluginID):
                         #if os(iOS)
                         pluginSection(name: platform.name, kind: kind, pluginID: pluginID)
@@ -46,6 +52,32 @@ struct Coda02ExploreView: View {
         // CUSTOM: coda02-port
         .coda02PageBackgroundStyle()
     }
+
+    // CUSTOM: coda02-port
+    #if os(iOS)
+    private var bilibiliSection: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+            Text("比站").font(Theme.Typography.sectionTitle)
+            HStack(spacing: Theme.Spacing.control) {
+                browseCard("推荐歌单", icon: "sparkles",
+                           destination: .bilibiliExploreSearch("推荐歌单"))
+                browseCard("其他歌单", icon: "music.note.list",
+                           destination: .bilibiliExploreCategories)
+                browseCard("排行榜", icon: "chart.bar",
+                           destination: .bilibiliExploreSearch("音乐排行榜"))
+            }
+        }
+        .padding(Theme.Spacing.component)
+        .foregroundStyle(.white)
+        .background { Coda02BilibiliFlowingCardBackground() }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous)
+                .strokeBorder(.white.opacity(0.24), lineWidth: 0.5)
+        }
+        .accessibilityIdentifier("explore-bilibili")
+    }
+    #endif
 
     private func providerSection(_ provider: MusicProvider) -> some View {
         let playlistSlots = provider.homeDiscoverySlots.filter {

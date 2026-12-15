@@ -71,6 +71,26 @@ struct PlaybackResolutionTests {
         #expect(WholeFileDownload.fileExtension(header: Data("<html>".utf8)) == nil)
     }
 
+    @Test func pluginPlaybackHeadersSurviveResolutionModels() throws {
+        let headers = ["Referer": "https://www.bilibili.com/"]
+        let parsed = ScriptAudioSource.requestHeaders(.object([
+            "Referer": .string("https://www.bilibili.com/"),
+            "Bad Name": .string("ignored"),
+            "X-Injected": .string("value\r\nX-Other: injected"),
+        ]))
+        #expect(parsed == headers)
+
+        let stream = AudioSourceStream(url: URL(string: "https://cdn.example/audio.m4a")!,
+                                       quality: .exhigh, headers: headers)
+        let resolved = ResolvedAudioSource(id: .qq, stream: stream)
+        #expect(resolved.headers == headers)
+
+        let data = try JSONDecoder().decode(SongURLData.self, from: Data(
+            #"{"id":7,"headers":{"Referer":"https://www.bilibili.com/"}}"#.utf8
+        ))
+        #expect(data.headers == headers)
+    }
+
     /// Named by the bytes, not by the server: an ID3 tag in front of FLAC
     /// (QQ Music) still reads as FLAC, for playback and for downloads alike.
     @Test func aTaggedFLACIsStillFLAC() throws {

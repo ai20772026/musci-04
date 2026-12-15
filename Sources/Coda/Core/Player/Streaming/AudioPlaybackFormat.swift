@@ -3,7 +3,8 @@
 @preconcurrency import AVFoundation
 
 enum AudioPlaybackFormat {
-    static func load(from url: URL) async -> AVAudioFormat? {
+    // CUSTOM: coda02-port
+    static func load(from url: URL, headers: [String: String] = [:]) async -> AVAudioFormat? {
         if !url.isFileURL,
            ContentDecryption.scheme(of: url) == .qmc,
            let ekey = EncryptedAudio.key(in: url), !ekey.isEmpty,
@@ -34,7 +35,8 @@ enum AudioPlaybackFormat {
             guard let file = try? AVAudioFile(forReading: url) else { return nil }
             format = file.processingFormat
         } else {
-            let asset = AVURLAsset(url: url)
+            let options: [String: Any]? = headers.isEmpty ? nil : ["AVURLAssetHTTPHeaderFieldsKey": headers]
+            let asset = AVURLAsset(url: url, options: options)
             guard let track = try? await asset.loadTracks(withMediaType: .audio).first,
                   let description = try? await track.load(.formatDescriptions).first else { return nil }
             // Surround files (QQ Music and KuGou atmos tiers) crash the

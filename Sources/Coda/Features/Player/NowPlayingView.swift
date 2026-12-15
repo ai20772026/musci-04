@@ -280,17 +280,24 @@ struct NowPlayingView: View {
     /// Slider dimensions shared across devices; the iPhone also uses this spacing rhythm.
     private struct ControlMetrics {
         let scale: CGFloat
-        init(width: CGFloat) { scale = min(1.15, max(0.95, width / 356)) }
-        init(scale: CGFloat) { self.scale = scale }
+        let usesCoda02Layout: Bool
+        init(width: CGFloat, usesCoda02Layout: Bool = false) {
+            scale = min(1.15, max(0.95, width / 356))
+            self.usesCoda02Layout = usesCoda02Layout
+        }
+        init(scale: CGFloat, usesCoda02Layout: Bool = false) {
+            self.scale = scale
+            self.usesCoda02Layout = usesCoda02Layout
+        }
         var progressHeight: CGFloat { 52 * scale }
-        var progressGap: CGFloat { 16 * scale }
+        var progressGap: CGFloat { (usesCoda02Layout ? 16 : 24) * scale }
         var transportHeight: CGFloat { 82 * scale }
-        var transportGap: CGFloat { 36 * scale }
-        var volumeHeight: CGFloat { 32 * scale }
-        var utilityGap: CGFloat { 4 * scale }
-        var utilityHeight: CGFloat { 50 * scale }
+        var transportGap: CGFloat { (usesCoda02Layout ? 0 : 36) * scale }
+        var volumeHeight: CGFloat { (usesCoda02Layout ? 0 : 32) * scale }
+        var utilityGap: CGFloat { (usesCoda02Layout ? 0 : 4) * scale }
+        var utilityHeight: CGFloat { (usesCoda02Layout ? 44 : 50) * scale }
         var trackHeight: CGFloat { 7 * scale }
-        var totalHeight: CGFloat { 280 * scale }
+        var totalHeight: CGFloat { (usesCoda02Layout ? 150 : 280) * scale }
     }
 
     private func playbackControls<Utility: View>(width: CGFloat, animated: Bool = false,
@@ -318,8 +325,10 @@ struct NowPlayingView: View {
                 }
                 Color.clear.frame(height: metrics.utilityGap)
             }
-            controlLayer(animated: animated, offset: 128, showDelay: 0.10, hideDelay: 0) {
-                utility().frame(height: metrics.utilityHeight)
+            if !usesCoda02Layout {
+                controlLayer(animated: animated, offset: 128, showDelay: 0.10, hideDelay: 0) {
+                    utility().frame(height: metrics.utilityHeight)
+                }
             }
         }
         .frame(width: width)
@@ -333,14 +342,7 @@ struct NowPlayingView: View {
         let playWidth = max(0, width - 2 * sideWidth - 2 * seekWidth)
         let glyphScale = min(1, width / 280)
         return HStack(spacing: 0) {
-            PlayerTransportButton(
-                icon: player.isFMMode ? "trash" : "shuffle",
-                label: player.isFMMode ? "不喜欢" : "随机播放",
-                size: 17 * glyphScale, width: sideWidth, height: height,
-                active: !player.isFMMode && player.shuffleEnabled
-            ) {
-                if player.isFMMode { player.fmTrash() } else { player.toggleShuffle() }
-            }
+            coda02PlaybackModeControl(width: sideWidth, height: height, glyphScale: glyphScale)
             PlayerTransportButton(icon: "backward.fill", label: "上一首", size: 28 * glyphScale,
                                   width: seekWidth, height: height,
                                   disabled: player.isFMMode, action: player.previous)
@@ -357,6 +359,65 @@ struct NowPlayingView: View {
                 .accessibilityIdentifier("nowPlayingQueueButton")
         }
         .frame(width: width, height: height)
+    }
+
+    // CUSTOM: coda02-port
+    private var isShufflePlaybackMode: Bool {
+        player.shuffleEnabled
+    }
+
+    private var playbackModeIcon: String {
+        if isShufflePlaybackMode { return "shuffle" }
+        switch player.repeatMode {
+        case .off: return "repeat"
+        case .all: return "repeat"
+        case .one: return "repeat.1"
+        }
+    }
+
+    private var playbackModeTitle: String {
+        if isShufflePlaybackMode { return "随机播放" }
+        switch player.repeatMode {
+        case .off: return "顺序播放"
+        case .all: return "循环播放"
+        case .one: return "只播放当前音乐"
+        }
+    }
+
+    private func setShufflePlaybackMode(_ enabled: Bool) {
+        if player.shuffleEnabled != enabled { player.toggleShuffle() }
+    }
+
+    private func cyclePlaybackMode() {
+        guard !player.isFMMode else { return }
+        if isShufflePlaybackMode {
+            setShufflePlaybackMode(false)
+            player.repeatMode = .one
+        } else if player.repeatMode == .one {
+            setShufflePlaybackMode(false)
+            player.repeatMode = .all
+        } else if player.repeatMode == .all {
+            player.repeatMode = .off
+            setShufflePlaybackMode(true)
+        } else {
+            setShufflePlaybackMode(false)
+            player.repeatMode = .all
+        }
+    }
+
+    @ViewBuilder
+    private func coda02PlaybackModeControl(width: CGFloat, height: CGFloat,
+                                           glyphScale: CGFloat) -> some View {
+        if player.isFMMode {
+            PlayerTransportButton(icon: "trash", label: "不喜欢", size: 17 * glyphScale,
+                                  width: width, height: height, action: player.fmTrash)
+        } else {
+            PlayerTransportButton(icon: playbackModeIcon, label: playbackModeTitle,
+                                  size: 17 * glyphScale, width: width, height: height,
+                                  action: cyclePlaybackMode)
+                .accessibilityLabel("播放模式")
+                .accessibilityValue(playbackModeTitle)
+        }
     }
 
     private func toggleQueuePanel() {
@@ -552,11 +613,12 @@ struct NowPlayingView: View {
             // One controls tree remains in place for both content presentations.
             Group {
                 if showsFullControls {
-                    portraitPlaybackControls(width: width, allowsArtwork: true)
+                    portraitPlaybackControls(width: width)
                 } else {
-                    portraitUtilityBar(allowsArtwork: true)
+                    portraitUtilityBar()
                         .frame(width: portraitControlsWidth(availableWidth: width),
-                               height: ControlMetrics(width: portraitControlsWidth(availableWidth: width)).utilityHeight)
+                               height: ControlMetrics(width: portraitControlsWidth(availableWidth: width),
+                                                      usesCoda02Layout: true).utilityHeight)
                 }
             }
             .background {
@@ -640,7 +702,7 @@ struct NowPlayingView: View {
     private func portraitArtworkContent(width: CGFloat, measuresArtwork: Bool = false) -> some View {
         GeometryReader { available in
             let controlsWidth = portraitControlsWidth(availableWidth: width)
-            let metrics = ControlMetrics(width: controlsWidth)
+            let metrics = ControlMetrics(width: controlsWidth, usesCoda02Layout: true)
             let controlsHeight = metrics.progressHeight + metrics.progressGap
                 + metrics.transportHeight + metrics.transportGap
                 + metrics.volumeHeight + metrics.utilityGap + metrics.utilityHeight
@@ -767,12 +829,12 @@ struct NowPlayingView: View {
             ? max(0, availableWidth) : max(0, min(availableWidth - 16, 420))
     }
 
-    private func portraitPlaybackControls(width: CGFloat, allowsArtwork: Bool,
+    private func portraitPlaybackControls(width: CGFloat,
                                           metrics: ControlMetrics? = nil) -> some View {
         let controlsWidth = portraitControlsWidth(availableWidth: width)
         return playbackControls(width: controlsWidth, animated: true, metrics: metrics,
                                 usesCoda02Layout: true) {
-            portraitUtilityBar(allowsArtwork: allowsArtwork)
+            EmptyView()
         }
         .background {
             Color.clear.contentShape(Rectangle()).onTapGesture {}
@@ -848,48 +910,17 @@ struct NowPlayingView: View {
         }
     }
 
-    private func portraitUtilityBar(allowsArtwork: Bool) -> some View {
-        HStack(spacing: 0) {
-            CurrentPlaybackDeviceButton()
-                .layoutPriority(-1)
-            Spacer(minLength: 12)
-            HStack(spacing: Theme.Spacing.small) {
-                iPadPanelButton("text.bubble", label: "歌曲评论", selected: iPadPanel == .comments && playlistTrack == nil) {
-                    if let track = player.currentTrack, iPadComments?.trackID != track.id {
-                        iPadComments = SongCommentsStore(track: track)
-                    }
-                    iPadPanel = iPadPanel == .comments && playlistTrack == nil ? .lyrics : .comments
-                    playlistTrack = nil
-                }
-                .disabled(player.currentTrack == nil)
-                iPadPanelButton("list.bullet", label: "待播清单", selected: iPadPanel == .queue && playlistTrack == nil) {
-                    iPadPanel = iPadPanel == .queue && playlistTrack == nil ? .lyrics : .queue
-                    playlistTrack = nil
-                }
-                iPadPanelButton("quote.bubble", label: "歌词",
-                                selected: iPadPanel == .lyrics && playlistTrack == nil
-                                    && (!allowsArtwork || showsSingleColumnLyrics)) {
-                    // Only the resident page layers animate. Do not propagate
-                    // a layout animation into the lyric glyphs or volume slider.
-                    var transaction = Transaction(animation: nil)
-                    transaction.disablesAnimations = true
-                    withTransaction(transaction) {
-                        portraitControlsCollapsed = false
-                    }
-                    if allowsArtwork {
-                        showsSingleColumnLyrics = iPadPanel == .lyrics && playlistTrack == nil
-                            ? !showsSingleColumnLyrics : true
-                    }
-                    playlistTrack = nil
-                    iPadPanel = .lyrics
-                }
-                .accessibilityValue(iPadPanel == .lyrics && playlistTrack == nil
-                    && (!allowsArtwork || showsSingleColumnLyrics) ? "已显示" : "已收起")
-                .accessibilityHint(allowsArtwork ? "切换歌词与大封面" : "显示歌词")
-                .accessibilityIdentifier("portraitLyricsToggle")
-            }
-            .fixedSize(horizontal: true, vertical: false)
+    private func portraitUtilityBar() -> some View {
+        HStack {
+            coda02PlaybackModeControl(width: 44, height: 44, glyphScale: 1)
+            Spacer(minLength: Theme.Spacing.small)
+            PlayerTransportButton(icon: "list.bullet", label: "待播放", size: 17,
+                                  width: 44, height: 44,
+                                  active: iPadPanel == .queue && playlistTrack == nil,
+                                  disabled: player.isFMMode, action: toggleQueuePanel)
+                .accessibilityIdentifier("nowPlayingQueueButton")
         }
+        .frame(height: 44)
     }
 
     #endif
@@ -1005,7 +1036,8 @@ struct NowPlayingView: View {
         let contentHeight = geometry(reserving: 0).contentHeight
         // Landscape height is scarce; size the controls by height so the
         // lyrics keep a usable band while the controls are showing.
-        let metrics = ControlMetrics(scale: min(1, max(0.72, contentHeight * 0.62 / 280)))
+        let metrics = ControlMetrics(scale: min(1, max(0.72, contentHeight * 0.62 / 280)),
+                                     usesCoda02Layout: true)
         // The song row shares its center line with the right column's bottom
         // utility bar (device, comments, queue, lyrics), so the playlist and
         // favorite buttons sit level with them. A taller row may reach into
@@ -1084,9 +1116,9 @@ struct NowPlayingView: View {
             // Playlist, comments and queue panels keep only the bottom bar, as in portrait.
             Group {
                 if showsFullControls {
-                    portraitPlaybackControls(width: controlsWidth, allowsArtwork: false, metrics: metrics)
+                    portraitPlaybackControls(width: controlsWidth, metrics: metrics)
                 } else {
-                    portraitUtilityBar(allowsArtwork: false)
+                    portraitUtilityBar()
                         .frame(width: portraitControlsWidth(availableWidth: controlsWidth),
                                height: metrics.utilityHeight)
                 }
@@ -1246,21 +1278,19 @@ struct NowPlayingView: View {
                 NowPlayingScrubber(showsRemainingTime: true, rowHeight: plan.progressHeight,
                                    trackHeight: trackHeight)
                     .padding(.bottom, plan.progressGap)
-                PlayerTransportControls(width: controlsWidth, height: plan.transportHeight,
-                                        maxGlyphScale: plan.scale)
-                if plan.showsVolume {
-                    volumeControl(rowHeight: plan.volumeHeight, trackHeight: trackHeight)
-                        .padding(.top, plan.transportGap)
-                }
+                coda02TransportControls(width: controlsWidth, height: plan.transportHeight)
             }
             .fixedSize(horizontal: false, vertical: true)
             .frame(width: controlsWidth)
             Spacer(minLength: NowPlayingSplitColumnPlan.minimumFooterGap)
             HStack {
-                CurrentPlaybackDeviceButton()
-                    .layoutPriority(-1)
+                coda02PlaybackModeControl(width: 44, height: 44, glyphScale: 1)
                 Spacer(minLength: 0)
-                playbackPanelButtons()
+                PlayerTransportButton(icon: "list.bullet", label: "待播放", size: 17,
+                                      width: 44, height: 44,
+                                      active: iPadPanel == .queue && playlistTrack == nil,
+                                      disabled: player.isFMMode, action: toggleQueuePanel)
+                    .accessibilityIdentifier("nowPlayingQueueButton")
             }
             .frame(width: controlsWidth, height: 44)
             .accessibilityElement(children: .contain)

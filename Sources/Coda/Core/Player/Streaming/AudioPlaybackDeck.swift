@@ -21,6 +21,8 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     /// The item still waiting for its first audio, while a start deadline runs.
     private var startingID: UUID?
     private var source: URL?
+    // CUSTOM: coda02-port
+    private(set) var requestHeaders: [String: String] = [:]
     private var finishedPosition: TimeInterval?
     private var currentEntryID: AudioEntryId?
     private var initialSeek: TimeInterval?
@@ -77,6 +79,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
     /// - Parameter startTimeout: fails the item, as a player error would, when
     ///   no audio has started this long after loading began.
     func load(_ source: URL, identifier: Int? = nil,
+              headers: [String: String] = [:],
               startAt: TimeInterval = 0, autoplay: Bool = false, bufferDuration: TimeInterval = 8,
               startTimeout: TimeInterval? = nil) async -> Bool {
         clear()
@@ -92,6 +95,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         }
         itemIdentifier = identifier
         self.source = source
+        requestHeaders = headers
         wantsPlayback = autoplay
         // Starting from 0 does not need an initial seek; forcing seek(to: 0)
         // tears down the freshly opened AudioFileStream and triggers a second
@@ -99,7 +103,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         initialSeek = startAt > 0 ? startAt : nil
         isSeeking = startAt > 0
         transition(to: .loading)
-        let format = await AudioPlaybackFormat.load(from: source)
+        let format = await AudioPlaybackFormat.load(from: source, headers: headers)
         // The start deadline may have passed while the format was read.
         guard itemID == id, error == nil, !Task.isCancelled else { return false }
         let player = AudioPlayer(
@@ -117,7 +121,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         }
         return await withCheckedContinuation { continuation in
             loadContinuation = continuation
-            player.play(url: source)
+            player.play(url: source, headers: requestHeaders)
         }
     }
 
@@ -166,7 +170,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         if player.state == .stopped, let source {
             initialSeek = max(seconds, 0)
             currentEntryID = nil
-            player.play(url: source)
+            player.play(url: source, headers: requestHeaders)
             return
         }
         player.seek(to: max(seconds, 0))
@@ -177,6 +181,7 @@ final class AudioPlaybackDeck: NSObject, @preconcurrency AudioPlayerDelegate {
         itemID = nil
         itemIdentifier = nil
         source = nil
+        requestHeaders = [:]
         finishedPosition = nil
         currentEntryID = nil
         player?.delegate = nil

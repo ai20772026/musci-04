@@ -20,12 +20,14 @@ enum WholeFileDownload {
         return url
     }
 
-    static func fetch(_ url: URL) async throws -> URL {
+    // CUSTOM: coda02-port
+    static func fetch(_ url: URL, headers: [String: String] = [:]) async throws -> URL {
         if ContentDecryption.isEncrypted(url) {
             return try await ContentDecryption.playable(url)
         }
         var request = URLRequest(url: url)
         request.setValue(CustomAudioSource.lxUserAgent, forHTTPHeaderField: "User-Agent")
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
         let (temporary, response) = try await session.download(for: request)
         defer { try? FileManager.default.removeItem(at: temporary) }
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {

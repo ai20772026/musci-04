@@ -122,8 +122,9 @@ final class AutoMixDeckTransitionController {
         applyOutputVolumes()
         deck.httpDataSink = httpDataSink
         deck.sampleSink = sampleSink
+        // CUSTOM: coda02-port
         let ready = await deck.load(
-            source.url, identifier: identifier, startAt: plan.incomingStartTime,
+            source.url, identifier: identifier, headers: source.headers, startAt: plan.incomingStartTime,
             bufferDuration: source.bufferDuration,
             startTimeout: source.url.isFileURL ? nil : StreamAttempts.noDataTimeout
         )

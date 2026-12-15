@@ -1,0 +1,51 @@
+{
+  "coda": 1,
+  "id": "bilibili",
+  "name": {
+    "zh-Hans": "哔哩哔哩",
+    "en": "Bilibili"
+  },
+  "version": "1.3.0",
+  "author": "Coda-09 plugin port",
+  "description": {
+    "zh-Hans": "独立 Coda 插件：哔哩哔哩视频搜索、收藏歌单、BV/分P直达、音质选择、扫码登录与音频播放。",
+    "en": "Standalone Coda plugin for Bilibili video search, favorite playlists, BV/page links, audio quality selection, QR sign-in, and playback."
+  },
+  "main": "index.js",
+  "host": ">=0.1.0",
+  "permissions": ["net"],
+  "hosts": [
+    "api.bilibili.com",
+    "passport.bilibili.com",
+    "www.bilibili.com",
+    "m.bilibili.com",
+    "s.search.bilibili.com",
+    "b23.tv",
+    "*.hdslb.com",
+    "*.bilivideo.com",
+    "*.biliimg.com"
+  ],
+  "repository": "https://github.com/licpp/BiliMusic-Desktop",
+  "sources": [
+    {
+      "id": "bilibili",
+      "name": {
+        "zh-Hans": "哔哩哔哩",
+        "en": "Bilibili"
+      },
+      "shortName": {
+        "zh-Hans": "比站",
+        "en": "Bili"
+      },
+      "mark": {
+        "glyph": "B",
+        "palette": ["#00A1D6", "#23ADE5", "#4A57A8", "#7B61FF"]
+      },
+      "requires": ["search@1", "playback.audio@1", "auth@1", "library@1", "catalog@1"],
+      "enableNotice": {
+        "zh-Hans": "搜索与播放使用哔哩哔哩公开接口；收藏歌单需要登录，部分视频需要登录或会员权限。",
+        "en": "Search and playback use Bilibili's public APIs; favorite playlists and some videos require sign-in."
+      }
+    }
+  ]
+}

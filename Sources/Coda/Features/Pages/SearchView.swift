@@ -296,8 +296,9 @@ final class SearchSession: ObservableObject {
     private var platforms: [MusicProvider: SearchViewModel] = [:]
     private var query: String
 
-    init(query: String) {
+    init(query: String, scope: Scope = .all) {
         self.query = query
+        self.scope = scope
         single = SearchViewModel(query: query)
         let aggregate = aggregate
         merged = SearchViewModel(query: query, supports: { feature in
@@ -306,12 +307,26 @@ final class SearchSession: ObservableObject {
     }
 
     func model(aggregating: Bool) -> SearchViewModel {
-        guard aggregating else { return single }
+        let isBilibiliPlatform: Bool = {
+            if case .platform(let provider) = scope { return provider.rawValue == "bilibili" }
+            return false
+        }()
+        guard aggregating || isBilibiliPlatform else { return single }
         // CUSTOM: coda02-port
         #if os(iOS)
         if case .plugin = scope { return single }
         #endif
         guard case .platform(let provider) = scope else { return merged }
+        if provider.rawValue == "bilibili" {
+            if let model = platforms[provider] { return model }
+            let model = SearchViewModel(query: query, supports: { feature in
+                feature == .searchSongs
+            }, search: { keyword, type, limit, offset in
+                try await AggregateSearch.request(provider, keyword, type, limit, offset)
+            })
+            platforms[provider] = model
+            return model
+        }
         if let model = platforms[provider] { return model }
         let model = SearchViewModel(query: query, supports: { provider.supports($0) }, search: { keyword, type, limit, offset in
             try await AggregateSearch.request(provider, keyword, type, limit, offset)
@@ -353,9 +368,10 @@ struct SearchView: View {
     @Environment(\.iPadChrome) private var iPadChrome
     #endif
 
-    init(query: String, focusRequested: Binding<Bool> = .constant(false)) {
+    init(query: String, scope: SearchSession.Scope = .all,
+         focusRequested: Binding<Bool> = .constant(false)) {
         _focusRequested = focusRequested
-        _session = StateObject(wrappedValue: SearchSession(query: query))
+        _session = StateObject(wrappedValue: SearchSession(query: query, scope: scope))
         _searchText = State(initialValue: query)
     }
 
@@ -364,9 +380,6 @@ struct SearchView: View {
         // CUSTOM: coda02-port
         .onSubmit(of: .search) {
             history.record(searchText)
-            session.setQuery(searchText)
-        }
-        .onSubmit(of: .search) {
             session.setQuery(searchText)
             #if os(iOS)
             if UIDevice.current.userInterfaceIdiom == .pad, iPadChrome == .legacy {
@@ -489,13 +502,6 @@ struct SearchView: View {
                         .aboveHorizontalScroller()
                 }
                 #endif
-                if MusicProviderContext.shared.current.supports(.searchSuggestions) {
-                    keywordChips
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("searchKeywordChips")
-                        .accessibilityLabel(searchText.isEmpty ? "热搜" : "搜索建议")
-                        .accessibilityHidden(searchKeywords.isEmpty)
-                }
                 let aggregating = !mode.searchProviders.isEmpty
                 let model = session.model(aggregating: aggregating)
                 // CUSTOM: coda02-port
@@ -503,7 +509,15 @@ struct SearchView: View {
                     scopePicker
                 }
                 SearchTabPicker(model: model, selectedColor: searchAccentColor,
-                                tabs: SearchViewModel.Tab.allCases)
+                                tabs: SearchViewModel.Tab.allCases,
+                                allowsUnsupported: isBilibiliScope)
+                if MusicProviderContext.shared.current.supports(.searchSuggestions) {
+                    keywordChips
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("searchKeywordChips")
+                        .accessibilityLabel(searchText.isEmpty ? "热搜" : "搜索建议")
+                        .accessibilityHidden(searchKeywords.isEmpty)
+                }
                 if !searchText.trimmingCharacters(in: .whitespaces).isEmpty {
                     // CUSTOM: coda02-port
                     #if os(iOS)
@@ -525,10 +539,9 @@ struct SearchView: View {
                         .id(aggregating ? session.scope.title : "")
                         .contentCrossfade(on: session.scope)
                     #endif
-                } else {
-                    // CUSTOM: coda02-port
-                    Coda02SearchHistoryView(history: history, apply: applyKeyword)
                 }
+                // CUSTOM: coda02-port
+                Coda02SearchHistoryView(history: history, apply: applyKeyword)
                 PlayerClearanceSpacer()
             }
             .pageHeaderTopPadding(phoneLayout.contentInset)
@@ -585,6 +598,13 @@ struct SearchView: View {
         }
     }
 
+    private var isBilibiliScope: Bool {
+        if case .platform(let provider) = session.scope {
+            return provider.rawValue == "bilibili"
+        }
+        return false
+    }
+
     /// End text input before replacing the query: an active iPad input
     /// session can otherwise keep its own text and swallow the chip tap.
     private func applyKeyword(_ keyword: String) {
@@ -609,8 +629,6 @@ struct SearchView: View {
                                   color: provider.palette.first ?? Theme.accent) {
                             session.scope = .platform(provider)
                         }
-                    case .bilibili:
-                        EmptyView()
                     case .plugin(let kind, let pluginID):
                         scopeChip(platform.name, selected: session.scope == .plugin(kind, pluginID),
                                   color: Theme.accent, systemImage: "puzzlepiece.extension.fill") {
@@ -634,7 +652,9 @@ struct SearchView: View {
     private var searchablePlatforms: [AppPlatform] {
         var seenNames = Set<String>()
         return AppPlatformRegistry.all().filter { platform in
-            if let provider = platform.provider, !provider.supports(.searchSongs) { return false }
+            if let provider = platform.provider,
+               provider.rawValue != "bilibili",
+               !provider.supports(.searchSongs) { return false }
             let key = platform.name.trimmingCharacters(in: .whitespacesAndNewlines)
                 .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
             return !key.isEmpty && seenNames.insert(key).inserted
@@ -646,11 +666,14 @@ private struct SearchTabPicker: View {
     @ObservedObject var model: SearchViewModel
     let selectedColor: Color
     let tabs: [SearchViewModel.Tab]
+    var allowsUnsupported = false
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Theme.Spacing.small) {
-                ForEach(tabs.filter { SearchViewModel.supports($0, provider: MusicProviderContext.shared.current) }) { tab in
+                ForEach(tabs.filter {
+                    allowsUnsupported || SearchViewModel.supports($0, provider: MusicProviderContext.shared.current)
+                }) { tab in
                     SearchOptionChip(title: tab.rawValue, selected: model.tab == tab,
                                      color: selectedColor) {
                         model.tab = tab

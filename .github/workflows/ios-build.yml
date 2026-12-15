@@ -1,4 +1,3 @@
-# CUSTOM: folia-mod-port
 name: Build unsigned iOS IPA
 
 on:

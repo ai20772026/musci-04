@@ -158,7 +158,8 @@ enum AudioSourceResolver {
         if id == .custom { return await resolve(track, quality: quality) }
         let plugins = await MainActor.run { PluginManager.shared.foreignAudioSources }
         let legacy = await legacyExternalSources()
-        guard let source = (legacy + plugins + platformSources).first(where: { $0.id == id }), await source.isAvailable() else {
+        guard let source = (legacy + plugins + platformSources).first(where: { $0.id == id }),
+              await source.isAvailable() else {
             return Resolution(source: nil, attemptedSources: [])
         }
         switch await attempt(source, query: AudioSourceQuery(track: track), quality: quality, timeout: timeout(for: id)) {

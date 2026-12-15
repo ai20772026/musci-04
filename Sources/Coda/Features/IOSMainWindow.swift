@@ -938,7 +938,7 @@ public struct IOSMainWindow: View {
                 systemNowPlayingPresentation(isPresented: isPresented)
                     .navigationTransition(
                         .zoom(
-                            sourceID: NowPlayingTransitionID.surface,
+                            sourceID: NowPlayingTransitionID.artwork,
                             in: nowPlayingTransition
                         )
                     )
@@ -1644,7 +1644,7 @@ private struct ScreenAwake: ViewModifier {
 }
 
 private enum NowPlayingTransitionID {
-    static let surface = "now-playing-surface"
+    static let artwork = "now-playing-artwork"
 }
 
 /// Login requested from the player must be presented by the player itself:
@@ -1932,11 +1932,11 @@ extension View {
         if #available(iOS 26.0, *), let namespace {
             // Unclipped: a clip applies at rest too and would cut off the bar's shadow,
             // leaving Liquid Glass without an edge over a white page.
-            matchedTransitionSource(id: NowPlayingTransitionID.surface, in: namespace)
+            matchedTransitionSource(id: NowPlayingTransitionID.artwork, in: namespace)
         } else if #available(iOS 18.0, *), let namespace {
             // Without its shape the player lands square behind the material.
             // Every player bar is 52pt tall or has this corner radius.
-            matchedTransitionSource(id: NowPlayingTransitionID.surface, in: namespace) {
+            matchedTransitionSource(id: NowPlayingTransitionID.artwork, in: namespace) {
                 $0.clipShape(RoundedRectangle(cornerRadius: Theme.Layout.iPadChromeCornerRadius, style: .continuous))
             }
         } else {

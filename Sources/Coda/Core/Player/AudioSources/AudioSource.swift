@@ -40,6 +40,8 @@ struct AudioSourceID: RawRepresentable, Hashable, Sendable, CustomStringConverti
 struct AudioSourceStream: Sendable, Equatable {
     let url: URL
     let quality: AudioQuality?
+    // CUSTOM: coda02-port
+    var headers: [String: String] = [:]
     /// Bits per second, when the source reports it.
     var bitrate: Int? = nil
     /// The unified quality title, with the reported or estimated bitrate.
@@ -52,6 +54,8 @@ struct ResolvedAudioSource: Sendable {
     let id: AudioSourceID
     var url: URL
     let quality: AudioQuality?
+    // CUSTOM: coda02-port
+    let headers: [String: String]
     /// Bits per second, when the source reports it.
     let bitrate: Int?
     /// The unified quality title, with the reported or estimated bitrate.
@@ -74,6 +78,7 @@ struct ResolvedAudioSource: Sendable {
         self.id = id
         url = stream.url
         quality = stream.quality
+        headers = stream.headers
         bitrate = stream.bitrate
         title = stream.title
         pin = stream.pin

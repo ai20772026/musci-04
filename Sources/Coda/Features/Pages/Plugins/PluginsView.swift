@@ -130,14 +130,6 @@ struct PluginsView: View {
     var body: some View {
         Form {
             Group {
-                // CUSTOM: folia-mod-port
-                Section("Folia 模组") {
-                    NavigationLink {
-                        FoliaModMarketView()
-                    } label: {
-                        Label("模组系统与模组市场", systemImage: "shippingbox")
-                    }
-                }
                 // CUSTOM: coda02-port
                 #if os(iOS)
                 Section("兼容插件") {

@@ -133,6 +133,8 @@ private enum DesktopChromeLayout {
 enum SidebarItem: Hashable {
     case downloaded
     case home
+    // CUSTOM: coda02-port
+    case explore
     case fm
     case search
     case account
@@ -152,6 +154,8 @@ enum Destination: Hashable {
     case coda02LocalFavorites, coda02LocalAlbumFavorites
     // CUSTOM: coda02-port
     case providerPlaylistCategories(MusicProvider)
+    // CUSTOM: coda02-port
+    case bilibili, bilibiliExploreSearch(String?), bilibiliExploreCategories
     // CUSTOM: coda02-port
     #if os(iOS)
     case externalPluginMedia(ExternalPluginMediaReference)
@@ -212,6 +216,8 @@ struct DestinationsModifier: ViewModifier {
         content.navigationDestination(for: Destination.self) { destination in
             ReplaceableDestination(destination: destination) { shown in
                 sizedDestinationView(for: shown)
+                    // CUSTOM: coda02-port
+                    .coda02PageBackgroundStyle()
                     #if os(iOS)
                     .environment(\.sceneScrollPage, .init(section: scrollPage?.section ?? .home,
                                                         path: [shown]))
@@ -271,6 +277,13 @@ struct DestinationsModifier: ViewModifier {
         // CUSTOM: coda02-port
         case .providerPlaylistCategories(let provider):
             ProviderPlaylistCategoriesView(provider: provider)
+        // CUSTOM: coda02-port
+        case .bilibili:
+            Coda02BilibiliView()
+        case .bilibiliExploreSearch(let query):
+            Coda02BilibiliExploreSearchView(initialQuery: query)
+        case .bilibiliExploreCategories:
+            Coda02BilibiliExploreCategoriesView()
         // CUSTOM: coda02-port
         #if os(iOS)
         case .externalPluginMedia(let reference):

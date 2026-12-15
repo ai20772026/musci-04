@@ -115,6 +115,8 @@ actor DetailArtworkProvider {
 struct DetailArtworkBackground: ViewModifier {
     let artworkURL: String?
     var enabled = true
+    // CUSTOM: coda02-port
+    @AppStorage(Theme.pageBackgroundEnabledKey) private var pageBackgroundEnabled = false
     @Environment(\.colorScheme) private var systemScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var assets: DetailArtworkAssets?
@@ -127,7 +129,7 @@ struct DetailArtworkBackground: ViewModifier {
 
     var phoneLayout = PhonePageLayout()
     private var usesArtworkBackground: Bool {
-        enabled && phoneLayout.isEnabled
+        enabled && phoneLayout.isEnabled && !pageBackgroundEnabled
     }
 
     func body(content: Content) -> some View {
@@ -152,7 +154,7 @@ struct DetailArtworkBackground: ViewModifier {
                     }
                     .ignoresSafeArea().accessibilityHidden(true)
                 } else {
-                    Theme.LikedMusic.background(systemScheme)
+                    pageBackgroundEnabled ? Color.clear : Theme.LikedMusic.background(systemScheme)
                 }
             }
             .preference(key: AppPageBackgroundKey.self,

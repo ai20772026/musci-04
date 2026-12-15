@@ -71,11 +71,12 @@ struct NowPlayingSplitColumnPlanTests {
         #expect(plan.footerGap < 40)
     }
 
-    @Test func shortMacWindowDropsVolumeBeforeShrinkingCoverTooFar() {
+    @Test func splitColumnOmitsVolumeAtEverySize() {
         let plan = NowPlayingSplitColumnPlan(size: .init(width: 1200, height: 520), allowsHidingVolume: true)
         #expect(!plan.showsVolume)
         let iPad = NowPlayingSplitColumnPlan(size: .init(width: 1200, height: 520))
-        #expect(iPad.showsVolume)
+        #expect(!iPad.showsVolume)
+        #expect(iPad.volumeHeight == 0)
     }
 
     /// The previous layout: fixed controls and one spacer above the footer.
@@ -116,7 +117,7 @@ struct NowPlayingSplitColumnPlanTests {
                     "cover": old.cover, "scale": 1, "topPadding": 0,
                     "artworkGap": 32, "metadataHeight": 56, "metadataGap": 12,
                     "progressHeight": 52, "progressGap": 12, "transportHeight": 64,
-                    "transportGap": 25, "volumeHeight": 32, "showsVolume": true,
+                    "transportGap": 25, "volumeHeight": 0, "showsVolume": false,
                     "footerGap": old.footerGap, "footerHeight": 44,
                 ],
             ])
