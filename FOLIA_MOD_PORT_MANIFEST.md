@@ -20,6 +20,7 @@
 | 平台登录恢复 | `Sources/Coda/Core/Mods/FoliaModSourceAdapter.swift`、`FoliaModManager.swift` | 启用或启动时恢复对应 Coda-09 平台登录状态，继续使用 Coda 原有 `AccountStore` 与会话凭据 |
 | 模组市场界面 | `Sources/Coda/Features/Pages/Plugins/FoliaModMarketView.swift` | 展示已安装模组、市场目录、安装/更新、ZIP 导入、启停和卸载 |
 | 插件页入口 | `Sources/Coda/Features/Pages/Plugins/PluginsView.swift` | 在 Coda-09 原插件管理页中新增 Folia 模组系统与市场入口 |
+| IPA 自动构建工作流 | `.github/workflows/ios-build.yml` | 新增手动或 main 分支触发的无签名 iOS IPA Archive、打包、校验和 Artifact 上传工作流 |
 
 ## 兼容边界
 

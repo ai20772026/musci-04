@@ -22,6 +22,7 @@
 | 新增 | `Sources/Coda/Core/Mods/FoliaModSourceAdapter.swift` | 将 `netease/qq/kugou/qishui/bodian` 等源映射到 Coda-09 原生平台，并恢复对应登录 |
 | 新增 | `Sources/Coda/Features/Pages/Plugins/FoliaModMarketView.swift` | 展示市场、已安装模组、市场安装、ZIP 导入、启停和卸载 |
 | 修改 | `Sources/Coda/Features/Pages/Plugins/PluginsView.swift` | 在 Coda-09 插件设置页新增“Folia 模组系统与模组市场”入口；修改处标记 `CUSTOM: folia-mod-port` |
+| 新增 | `.github/workflows/ios-build.yml` | 新增无签名 iOS IPA 自动 Archive、打包、校验和 Artifact 上传工作流 |
 
 ## 保持不变
 
