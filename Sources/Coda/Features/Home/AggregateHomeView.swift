@@ -102,16 +102,18 @@ private struct AggregateFeaturedRow: View, Equatable {
                             .font(Theme.Typography.cardTitle)
                             .foregroundStyle(.white)
                             .padding(.horizontal, Theme.Spacing.component)
-                        if providerFeatures.isEmpty {
-                            SkeletonView(cornerRadius: Theme.Radius.cover)
-                                .frame(height: FeaturedCard.height)
-                                .accessibilityElement(children: .ignore)
-                                .accessibilityLabel("正在加载推荐卡片")
-                        } else {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: Theme.Spacing.control)],
-                                      spacing: Theme.Spacing.control) {
-                                ForEach(providerFeatures) { feature in
-                                    AggregateFeatureCard(feature: feature).equatable()
+                        Group {
+                            if providerFeatures.isEmpty {
+                                SkeletonView(cornerRadius: Theme.Radius.cover)
+                                    .frame(height: FeaturedCard.height)
+                                    .accessibilityElement(children: .ignore)
+                                    .accessibilityLabel("正在加载推荐卡片")
+                            } else {
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: Theme.Spacing.control)],
+                                          spacing: Theme.Spacing.control) {
+                                    ForEach(providerFeatures) { feature in
+                                        AggregateFeatureCard(feature: feature).equatable()
+                                    }
                                 }
                             }
                         }
