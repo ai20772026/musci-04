@@ -381,6 +381,8 @@ struct SearchView: View {
                                 ? String(localized: "探索")
                                 : String(localized: "搜索：\(searchText)"))
         .onChange(of: mode.searchProviders) { session.platformsChanged(to: $0) }
+        // CUSTOM: coda02-port
+        .coda02PageBackgroundStyle()
         .task(id: "\(MusicProviderContext.shared.current.rawValue):keywords:\(searchText)") {
             searchKeywords = []
             let provider = MusicProviderContext.shared.current
@@ -494,25 +496,15 @@ struct SearchView: View {
                         .accessibilityLabel(searchText.isEmpty ? "热搜" : "搜索建议")
                         .accessibilityHidden(searchKeywords.isEmpty)
                 }
+                let aggregating = !mode.searchProviders.isEmpty
+                let model = session.model(aggregating: aggregating)
+                // CUSTOM: coda02-port
+                if !searchablePlatforms.isEmpty {
+                    scopePicker
+                }
+                SearchTabPicker(model: model, selectedColor: searchAccentColor,
+                                tabs: SearchViewModel.Tab.allCases)
                 if !searchText.trimmingCharacters(in: .whitespaces).isEmpty {
-                    let aggregating = !mode.searchProviders.isEmpty
-                    let model = session.model(aggregating: aggregating)
-                    // CUSTOM: coda02-port
-                    #if os(iOS)
-                    if aggregating || AppPlatformRegistry.all().contains(where: { $0.source.isPlugin }) {
-                        scopePicker
-                    } else {
-                        SearchTabPicker(model: model, selectedColor: searchAccentColor,
-                                        tabs: SearchViewModel.Tab.allCases)
-                    }
-                    #else
-                    if aggregating {
-                        scopePicker
-                    } else {
-                        SearchTabPicker(model: model, selectedColor: searchAccentColor,
-                                        tabs: SearchViewModel.Tab.allCases)
-                    }
-                    #endif
                     // CUSTOM: coda02-port
                     #if os(iOS)
                     if case .plugin(let kind, let pluginID) = session.scope {

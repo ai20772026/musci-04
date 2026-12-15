@@ -75,6 +75,8 @@ struct Coda02LocalAccountView: View {
             }
         }
         .appTabRootNavigationTitle("我的")
+        // CUSTOM: coda02-port
+        .coda02PageBackgroundStyle()
         .sheet(isPresented: $showsEditor) {
             Coda02LocalProfileEditor(name: $localName, signature: $localSignature,
                                      avatar: $localAvatar, avatarPhoto: $localAvatarPhoto,

@@ -43,6 +43,8 @@ struct Coda02ExploreView: View {
             .appTabRootTitleLift(pageTopPadding: phoneLayout.contentInset)
         }
         .appTabRootNavigationTitle("探索")
+        // CUSTOM: coda02-port
+        .coda02PageBackgroundStyle()
     }
 
     private func providerSection(_ provider: MusicProvider) -> some View {

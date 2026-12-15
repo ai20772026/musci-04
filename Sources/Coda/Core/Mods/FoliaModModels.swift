@@ -186,6 +186,66 @@ struct FoliaModCatalog: Codable, Hashable, Sendable {
     var categories: [Category]?
 }
 
+// CUSTOM: folia-mod-port
+enum FoliaModMarketCategory: String, CaseIterable, Identifiable, Sendable {
+    case all
+    case lyrics
+    case animation
+    case lyricsDisplay
+    case playbackQueue
+    case audioInterface
+    case backgroundWallpaper
+    case systemIntegration
+    case dataStatistics
+    case aiDevSample
+    case source
+    case other
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .all: return "全部"
+        case .lyrics: return "歌词"
+        case .animation: return "动画"
+        case .lyricsDisplay: return "歌词显示"
+        case .playbackQueue: return "播放与队列"
+        case .audioInterface: return "音效界面与交互"
+        case .backgroundWallpaper: return "背景与壁纸"
+        case .systemIntegration: return "系统集成"
+        case .dataStatistics: return "数据与统计"
+        case .aiDevSample: return "AI开发样例"
+        case .source: return "音源"
+        case .other: return "其他"
+        }
+    }
+
+    func matches(_ entry: FoliaModCatalogEntry) -> Bool {
+        guard self != .all else { return true }
+        let values = ([entry.category, entry.kind].compactMap { $0 } + (entry.tags ?? []))
+            .map { $0.lowercased() }
+            .joined(separator: " ")
+        let keywords: [String]
+        switch self {
+        case .all: return true
+        case .lyrics: keywords = ["歌词", "lyric"]
+        case .animation: keywords = ["动画", "animation", "motion"]
+        case .lyricsDisplay: keywords = ["歌词显示", "lyrics display", "lyric-display"]
+        case .playbackQueue: keywords = ["播放", "队列", "playback", "queue"]
+        case .audioInterface: keywords = ["音效", "界面", "交互", "audio", "ui", "interaction"]
+        case .backgroundWallpaper: keywords = ["背景", "壁纸", "background", "wallpaper"]
+        case .systemIntegration: keywords = ["系统", "集成", "system", "integration"]
+        case .dataStatistics: keywords = ["数据", "统计", "data", "statistics"]
+        case .aiDevSample: keywords = ["ai", "开发", "样例", "dev", "sample"]
+        case .source: keywords = ["音源", "source"]
+        case .other: return values.isEmpty || !FoliaModMarketCategory.allCases.dropFirst().contains {
+            $0 != .other && $0.matches(entry)
+        }
+        }
+        return keywords.contains(where: values.contains)
+    }
+}
+
 struct InstalledFoliaMod: Codable, Identifiable, Hashable, Sendable {
     var id: String
     var manifest: FoliaModManifest

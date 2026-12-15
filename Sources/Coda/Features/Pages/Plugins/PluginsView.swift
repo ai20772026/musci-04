@@ -144,7 +144,7 @@ struct PluginsView: View {
                     NavigationLink {
                         PluginManagementView(kind: .musicFree)
                     } label: {
-                        Label("nusucfree / MusicFree 插件", systemImage: "puzzlepiece.extension")
+                        Label("MusicFree 插件", systemImage: "puzzlepiece.extension")
                     }
                     NavigationLink {
                         PluginManagementView(kind: .myGo)

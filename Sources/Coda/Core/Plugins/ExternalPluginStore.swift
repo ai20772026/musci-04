@@ -29,6 +29,15 @@ struct ExternalPluginTrackReference: Codable, Hashable, Sendable {
 
     var identityKey: String { "\(kind.rawValue):\(pluginID):\(remoteID)" }
 
+    // CUSTOM: coda02-port
+    var isBilibili: Bool {
+        let value = sourceName.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            .lowercased()
+        return value.contains("bilibili")
+            || value.contains("哔哩哔哩")
+            || value.contains("b站")
+    }
+
     var isEpisode: Bool {
         guard let payload,
               let data = payload.data(using: .utf8),

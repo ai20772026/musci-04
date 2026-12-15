@@ -246,6 +246,13 @@ enum PlaybackSourceResolver {
     private static func resolveCustom(_ track: Track, excluding excluded: Set<AudioSourceID>,
                                       wanted: AudioQuality) async -> Resolution {
         var failure = PlaybackFailure()
+        // CUSTOM: coda02-port
+        if track.externalPlugin?.isBilibili == true {
+            let replacement = await AudioSourceResolver.resolve(track, quality: wanted, excluding: excluded)
+            failure.sources = replacement.failures
+            return Resolution(url: replacement.source?.url, external: replacement.source,
+                              attemptedSources: replacement.attemptedSources, failure: failure)
+        }
         guard await CustomAudioSource().isAvailable() else {
             failure.sources = [.init(source: .custom, reason: CustomSourceDownload.Failure.noSource.localizedDescription)]
             return Resolution(failure: failure)
@@ -290,8 +297,11 @@ enum PlaybackSourceResolver {
         let box = TrackBox(track)
         let others = await AudioSourceResolver.platformCandidates(query, excluding: excluded, purpose: purpose)
         let enabled = await AudioSourceResolver.enabledPlatforms()
-        let asksOwn = known != nil || (AudioSourceID(platform: track.provider).map(excluded.contains) != true
-            && enabled.contains(track.provider))
+        // CUSTOM: coda02-port
+        let isBilibiliExternal = query.externalPlugin?.isBilibili == true
+        let asksOwn = !isBilibiliExternal
+            && (known != nil || (AudioSourceID(platform: track.provider).map(excluded.contains) != true
+                && enabled.contains(track.provider)))
         let officialEntries: [@Sendable () async -> QualityRace.Answer<Candidate>] = asksOwn ? [{
             let official: Official
             if let known { official = known } else { official = await Self.official(box.track) }

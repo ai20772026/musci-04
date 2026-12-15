@@ -8,9 +8,10 @@ struct FoliaModMarketView: View {
     @StateObject private var filePicker = FilePicker()
     @State private var errorMessage: String?
     @State private var searchText = ""
+    @State private var category: FoliaModMarketCategory = .all
 
     private var filteredEntries: [FoliaModCatalogEntry] {
-        market.search(searchText)
+        market.search(searchText, category: category)
     }
 
     var body: some View {
@@ -63,6 +64,28 @@ struct FoliaModMarketView: View {
                 TextField("搜索模组、音源或权限", text: $searchText)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Theme.Spacing.small) {
+                        ForEach(FoliaModMarketCategory.allCases) { item in
+                            Button {
+                                category = item
+                            } label: {
+                                Text(item.title)
+                                    .font(Theme.Typography.caption.weight(category == item ? .semibold : .medium))
+                                    .foregroundStyle(category == item ? Theme.accent : Color.primary)
+                                    .padding(.horizontal, Theme.Spacing.component)
+                                    .padding(.vertical, Theme.Spacing.small)
+                                    .background(category == item ? Theme.accent.opacity(0.15) : Color.primary.opacity(0.055),
+                                                in: Capsule())
+                                    .overlay(Capsule().strokeBorder(
+                                        category == item ? Theme.accent.opacity(0.55) : Color.primary.opacity(0.08),
+                                        lineWidth: 0.8))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(category == item ? .isSelected : [])
+                        }
+                    }
+                }
                 if market.isLoading, market.catalog == nil {
                     ProgressView("正在加载模组市场…")
                         .frame(maxWidth: .infinity)

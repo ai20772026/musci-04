@@ -75,11 +75,12 @@ final class FoliaModMarketStore: ObservableObject {
     }
 
     // CUSTOM: folia-mod-port
-    func search(_ query: String) -> [FoliaModCatalogEntry] {
+    func search(_ query: String, category: FoliaModMarketCategory = .all) -> [FoliaModCatalogEntry] {
         let normalized = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard !normalized.isEmpty else { return catalog?.mods ?? [] }
         return catalog?.mods.filter { entry in
-            [
+            guard category.matches(entry) else { return false }
+            guard !normalized.isEmpty else { return true }
+            return [
                 entry.id,
                 entry.name,
                 entry.author,

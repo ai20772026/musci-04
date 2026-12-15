@@ -20,10 +20,21 @@
 | 新增 | `Sources/Coda/Core/Mods/FoliaModManager.swift` | 持久化模组注册表；提供启停、卸载、更新、登录恢复和已适配平台查询 |
 | 新增 | `Sources/Coda/Core/Mods/FoliaModMarketStore.swift` | 读取 Folium 市场目录、缓存目录、下载包、校验包大小和 SHA-256 |
 | 新增 | `Sources/Coda/Core/Mods/FoliaModMarketStore.swift`、`Sources/Coda/Features/Pages/Plugins/FoliaModMarketView.swift` | 按名称、ID、作者、描述、分类、标签、权限和来源搜索市场；结果可直接安装或更新 |
+| 新增 | `Sources/Coda/Core/Mods/FoliaModModels.swift`、`Sources/Coda/Core/Mods/FoliaModMarketStore.swift`、`Sources/Coda/Features/Pages/Plugins/FoliaModMarketView.swift` | 增加全部、歌词、动画、歌词显示、播放与队列、音效界面与交互、背景与壁纸、系统集成、数据与统计、AI开发样例、音源和其他分类筛选 |
 | 新增 | `Sources/Coda/Core/Mods/FoliaModSourceAdapter.swift` | 将 `netease/qq/kugou/qishui/bodian` 等源映射到 Coda-09 原生平台，并恢复对应登录 |
 | 新增 | `Sources/Coda/Features/Pages/Plugins/FoliaModMarketView.swift` | 展示市场、已安装模组、市场安装、ZIP 导入、启停和卸载 |
 | 修改 | `Sources/Coda/Features/Pages/Plugins/PluginsView.swift` | 在 Coda-09 插件设置页新增“Folia 模组系统与模组市场”入口；修改处标记 `CUSTOM: folia-mod-port` |
 | 新增 | `.github/workflows/ios-build.yml` | 新增无签名 iOS IPA 自动 Archive、打包、校验和 Artifact 上传工作流 |
+
+## 修复成功实现逻辑（合并参考）
+
+| 修复项 | 成功实现逻辑 | 关键文件 | 合并注意 |
+|---|---|---|---|
+| 模组分类展示 | 使用统一分类枚举和市场 store 组合过滤，分类切换不触发网络请求，搜索与分类共享同一筛选入口 | `FoliaModModels.swift`、`FoliaModMarketStore.swift`、`FoliaModMarketView.swift` | 保留分类 id 与中文标题映射，新增分类时同步更新枚举、关键词和清单 |
+| 模组搜索 | 同时匹配 ID、名称、作者、描述、分类、kind、来源、channel、tags 和 permissions；空搜索保持分类结果 | `FoliaModMarketStore.swift` | 不在页面中重复过滤 |
+| 包校验 | 下载后同时校验 ZIP SHA-256 与解包目录 digest，任一失败停止安装 | `FoliaModArchive.swift`、`FoliaModManager.swift`、`FoliaModMarketStore.swift` | 不使用非 HTTPS 下载地址 |
+| 登录恢复 | 只恢复已有平台登录；当前平台切换，其他平台刷新聚合状态 | `FoliaModSourceAdapter.swift` | 不直接处理或复制 Cookie |
+| 运行边界 | 只迁移清单兼容、市场管理和平台适配，不执行 Electron 专属运行时 | Folia Mod 相关新增文件 | 需另行设计原生运行时，不得替换 Coda-09 插件框架 |
 
 ## 保持不变
 

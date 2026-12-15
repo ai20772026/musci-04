@@ -76,6 +76,14 @@ enum AudioSourceResolver {
     /// sources. Prefetch leaves out the platforms that fetch whole files.
     static func platformCandidates(_ query: AudioSourceQuery, excluding excluded: Set<AudioSourceID>,
                                    purpose: Purpose = .playback) async -> [any AudioSource] {
+        // CUSTOM: coda02-port
+        if let reference = query.externalPlugin, reference.isBilibili {
+            let sourceID = AudioSourceID(rawValue: "external-plugin:\(reference.kind.rawValue):\(reference.pluginID)")
+            guard !excluded.contains(sourceID) else { return [] }
+            let source = await legacyExternalSources().first(where: { $0.id == sourceID })
+            if let source, await source.isAvailable() { return [source] }
+            return []
+        }
         let origin = AudioSourceID(platform: query.origin)
         let enabled = await enabledPlatforms()
         var usable: [any AudioSource] = []

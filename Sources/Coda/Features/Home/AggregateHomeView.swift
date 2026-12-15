@@ -3,7 +3,6 @@ import SwiftUI
 /// Recommendations of every enabled platform on one page.
 struct AggregateHomeView: View {
     private var phoneLayout = PhonePageLayout()
-    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var mode = AggregateMode.shared
     @StateObject private var model = AggregateHomeModel.shared
     @ObservedObject private var accounts = MusicAccountManager.shared
@@ -50,7 +49,8 @@ struct AggregateHomeView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .environment(\.denseTrackRows, true)
-        .background(Theme.LikedMusic.background(colorScheme))
+        // CUSTOM: coda02-port
+        .coda02PageBackgroundStyle()
         .appTabRootNavigationTitle(String(localized: "推荐"))
         .task(id: likedKey) {
             for home in model.homes { await home.loadSuggestions(force: false) }
@@ -87,33 +87,52 @@ private struct AggregateFeaturedRow: View, Equatable {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+        let features = slots.compactMap(\.feature)
+        let providers = AggregateMode.shared.browsingProviders
+        return VStack(alignment: .leading, spacing: Theme.Spacing.control) {
             Text("专属精选推荐")
                 .font(Theme.Typography.sectionTitle.bold())
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, phoneLayout.contentInset)
-            HorizontalPagingScrollView(itemCount: slots.count, resetKey: resetKey,
-                                       pageSize: 10, horizontalInset: phoneLayout.contentInset,
-                                       spacing: Theme.Spacing.control,
-                                       paginatesLocally: false) { visibleCount in
-                LazyHStack(spacing: Theme.Spacing.control) {
-                    ForEach(slots.prefix(visibleCount)) { slot in
-                        if let feature = slot.feature {
-                            AggregateFeatureCard(feature: feature)
-                                .equatable()
-                        } else {
+            VStack(spacing: Theme.Spacing.control) {
+                ForEach(providers) { provider in
+                    let providerFeatures = features.filter { $0.provider == provider }
+                    VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+                        Text(provider.name)
+                            .font(Theme.Typography.cardTitle)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, Theme.Spacing.component)
+                        if providerFeatures.isEmpty {
                             SkeletonView(cornerRadius: Theme.Radius.cover)
-                                .frame(width: FeaturedCard.width, height: FeaturedCard.height)
+                                .frame(height: FeaturedCard.height)
                                 .accessibilityElement(children: .ignore)
                                 .accessibilityLabel("正在加载推荐卡片")
+                        } else {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: Theme.Spacing.control)],
+                                      spacing: Theme.Spacing.control) {
+                                ForEach(providerFeatures) { feature in
+                                    AggregateFeatureCard(feature: feature).equatable()
+                                }
+                            }
+                        }
+                        .padding(.horizontal, Theme.Spacing.component)
+                    }
+                    .padding(.vertical, Theme.Spacing.component)
+                    .foregroundStyle(.white)
+                    .background {
+                        GeometryReader { proxy in
+                            MusicAccountCardBackground(style: .flowing(provider), size: proxy.size)
                         }
                     }
+                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous)
+                            .strokeBorder(.white.opacity(0.28), lineWidth: 0.5)
+                    }
+                    .accessibilityIdentifier("aggregate-feature-provider-\(provider.rawValue)")
                 }
-                .frame(height: FeaturedCard.height)
-            } placeholder: {
-                EmptyView()
             }
-            .compatScrollClipDisabled()
+            .padding(.horizontal, phoneLayout.contentInset)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("aggregateFeaturedRow")
