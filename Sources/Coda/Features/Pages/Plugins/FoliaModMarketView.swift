@@ -1,0 +1,132 @@
+// CUSTOM: folia-mod-port
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct FoliaModMarketView: View {
+    @ObservedObject private var market = FoliaModMarketStore.shared
+    @ObservedObject private var manager = FoliaModManager.shared
+    @StateObject private var filePicker = FilePicker()
+    @State private var errorMessage: String?
+
+    var body: some View {
+        Form {
+            Section("已安装") {
+                if manager.mods.isEmpty {
+                    Text("尚未安装 Folia 模组")
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(manager.mods) { mod in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(mod.manifest.name.localized)
+                            Text("\(mod.manifest.id) · \(mod.manifest.version)")
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(.secondary)
+                            if let providers = FoliaModSourceAdapter.providers(in: mod.manifest).map(\.name),
+                               !providers.isEmpty {
+                                Text("音源适配：\(providers.joined(separator: "、"))")
+                                    .font(Theme.Typography.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        Spacer()
+                        Toggle("", isOn: Binding(
+                            get: { mod.isEnabled },
+                            set: { enabled in
+                                do { try manager.setEnabled(mod.id, enabled: enabled) }
+                                catch { errorMessage = error.localizedDescription }
+                            }
+                        ))
+                        .labelsHidden()
+                        Button(role: .destructive) {
+                            do { try manager.remove(mod.id) }
+                            catch { errorMessage = error.localizedDescription }
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
+            }
+
+            Section("Folia 模组市场") {
+                if market.isLoading, market.catalog == nil {
+                    ProgressView("正在加载模组市场…")
+                        .frame(maxWidth: .infinity)
+                }
+                if let error = market.errorMessage {
+                    Label(error, systemImage: "exclamationmark.triangle")
+                        .foregroundStyle(.orange)
+                }
+                if let catalog = market.catalog {
+                    ForEach(catalog.mods) { entry in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.name ?? entry.id)
+                                Text("\(entry.version ?? "") · \(entry.author ?? "")")
+                                    .font(Theme.Typography.caption)
+                                    .foregroundStyle(.secondary)
+                                if let description = entry.description, !description.isEmpty {
+                                    Text(description)
+                                        .font(Theme.Typography.caption)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                }
+                            }
+                            Spacer()
+                            if market.installingIDs.contains(entry.id) {
+                                ProgressView()
+                            } else {
+                                Button(manager.mods.contains(where: { $0.id == entry.id }) ? "更新" : "安装") {
+                                    Task {
+                                        do { try await market.install(entry) }
+                                        catch { errorMessage = error.localizedDescription }
+                                    }
+                                }
+                                .buttonStyle(.bordered)
+                            }
+                        }
+                    }
+                }
+                Button {
+                    filePicker.present([.zip, .item], asCopy: true, allowsMultipleSelection: false) { result in
+                        switch result {
+                        case .success(let urls):
+                            guard let url = urls.first,
+                                  let data = try? Data(contentsOf: url) else {
+                                errorMessage = "无法读取模组压缩包"
+                                return
+                            }
+                            do {
+                                _ = try manager.install(data: data, origin: "file:\(url.lastPathComponent)")
+                            } catch {
+                                errorMessage = error.localizedDescription
+                            }
+                        case .failure(let error):
+                            errorMessage = error.localizedDescription
+                        }
+                    }
+                } label: {
+                    Label("从 ZIP 安装", systemImage: "archivebox")
+                }
+                Button {
+                    Task { await market.load(force: true) }
+                } label: {
+                    Label("刷新市场", systemImage: "arrow.clockwise")
+                }
+            }
+        }
+        .pageFormStyle()
+        .navigationTitle("Folia 模组")
+        .filePickerHost(filePicker)
+        .task { await market.load() }
+        .alert("模组操作失败", isPresented: Binding(
+            get: { errorMessage != nil },
+            set: { if !$0 { errorMessage = nil } }
+        )) {
+            Button("好", role: .cancel) {}
+        } message: {
+            Text(errorMessage ?? "")
+        }
+    }
+}
