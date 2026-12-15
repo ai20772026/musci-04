@@ -3,17 +3,55 @@ import SwiftUI
 // The same library page is used by phone tabs and compact windows.
 
 struct LibraryView: View {
+    // CUSTOM: coda02-port
+    @AppStorage(Theme.pageBackgroundEnabledKey) private var pageBackgroundEnabled = false
+    @AppStorage(Theme.pageBackgroundColorHexKey) private var pageBackgroundColorHex = "EC4949"
     @Binding var showLogin: Bool
     @Environment(\.openDestination) private var openDestination
     @EnvironmentObject private var account: AccountStore
     @ObservedObject private var aggregate = AggregateMode.shared
     @State private var showSettings = false
+    // CUSTOM: coda02-port
+    @State private var focusedLandscapeAlbumID: String?
+    @Environment(\.phoneLandscapeChrome) private var phoneLandscapeChrome
 
     var phoneLayout = PhonePageLayout()
     private var isPhone: Bool { phoneLayout.isEnabled }
+    // CUSTOM: coda02-port
+    private var isIPad: Bool {
+        #if os(iOS)
+        UIDevice.current.userInterfaceIdiom == .pad
+        #else
+        false
+        #endif
+    }
+    private var landscapeBackgroundPalette: [Color] {
+        pageBackgroundEnabled
+            ? ArtworkPalette.flowingColors(fromHex: pageBackgroundColorHex)
+            : account.provider.palette
+    }
 
     var body: some View {
-        libraryPage
+        GeometryReader { geometry in
+            let showsLandscapeCarousel = phoneLandscapeChrome
+                || (isIPad && geometry.size.width > geometry.size.height)
+            Group {
+                if showsLandscapeCarousel {
+                    Coda02LibraryLandscapeView(selection: $focusedLandscapeAlbumID)
+                        .transition(.opacity)
+                } else {
+                    libraryPage
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.32), value: showsLandscapeCarousel)
+            .background {
+                if showsLandscapeCarousel {
+                    Coda02ProfileFluidBackground(palette: landscapeBackgroundPalette)
+                        .opacity(pageBackgroundEnabled ? 0.78 : 0.36)
+                }
+            }
+        }
         .textCase(nil)
         .appTabRootNavigationTitle(String(localized: "音乐库"))
         .panelRefresh(key: "ios-library:\(account.sessionRevision):\(account.libraryRevision):\(SidebarResources.playbackRevision)") { force in
@@ -67,8 +105,11 @@ struct LibraryView: View {
 
     private var libraryPage: some View {
         let entries = LibraryAccountEntry.enabled
-        return ProfileDetailPage(artworkBackdropURL: isPhone ? nil : entries.first?.avatarURL,
-                                 usesArtworkBackdrop: !isPhone) {
+        return         ProfileDetailPage(artworkBackdropURL: isPhone ? nil : entries.first?.avatarURL,
+                         usesArtworkBackdrop: !isPhone,
+                         pageBackgroundColor: pageBackgroundEnabled
+                            ? Theme.color(fromHex: pageBackgroundColorHex) ?? Theme.accent
+                            : nil) {
             // Its own stack, so the title can lift it on phone/compact; same spacing as the page's.
             VStack(alignment: .leading, spacing: Theme.Spacing.section) {
                 // The section spacing, then the account header's top padding.
@@ -79,7 +120,8 @@ struct LibraryView: View {
                 if !aggregate.providers.isEmpty { AggregateLibrarySections() }
                 PlayerClearanceSpacer()
             }
-            .appTabRootTitleLift()
+            .pageHeaderTopPadding(phoneLayout.contentInset)
+            .appTabRootTitleLift(pageTopPadding: phoneLayout.contentInset)
         }
     }
 

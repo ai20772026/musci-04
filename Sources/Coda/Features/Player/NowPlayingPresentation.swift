@@ -15,6 +15,9 @@ enum NowPlayingPresentationMetrics {
     static let dismissPrediction: CGFloat = 190
     static let miniPlayerExpandDistance: CGFloat = 28
     static let miniPlayerExpandPrediction: CGFloat = 72
+    // CUSTOM: coda02-port
+    static let lyricsOpenDistance: CGFloat = 64
+    static let lyricsOpenPrediction: CGFloat = 128
     // A full-height spring overshoots above its final position and briefly
     // exposes the browsing page below the player's bottom edge. Keep the
     // entrance monotonic so the backdrop always covers that edge as it settles.
@@ -36,6 +39,15 @@ enum NowPlayingPresentationMetrics {
     ) -> Bool {
         translation < -miniPlayerExpandDistance
             || predictedTranslation < -miniPlayerExpandPrediction
+    }
+
+    // CUSTOM: coda02-port
+    static func shouldOpenLyrics(
+        translation: CGFloat,
+        predictedTranslation: CGFloat
+    ) -> Bool {
+        translation < -lyricsOpenDistance
+            || predictedTranslation < -lyricsOpenPrediction
     }
 
     /// The system can briefly report no accessory placement while it reparents

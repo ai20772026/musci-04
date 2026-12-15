@@ -65,6 +65,11 @@ struct PlaylistDetailView: View {
     @State private var playlistName = ""
     @Environment(\.dismiss) private var dismiss
     @State private var searchFocused = false
+    @StateObject private var filePicker = FilePicker()
+    @State private var isImportingLXMC = false
+    @State private var isExportingLXMC = false
+    @State private var exportDocument: LXMCFileDocument?
+    @State private var exportFilename = "lx_list_part_playlist"
     #if os(iOS)
     @State private var showSearch = false
     #endif
@@ -150,6 +155,19 @@ struct PlaylistDetailView: View {
             TextField("歌单名称", text: $playlistName)
             Button("保存") { renamePlaylist() }
             Button("取消", role: .cancel) {}
+        }
+        // CUSTOM: coda02-port
+        .filePickerHost(filePicker)
+        .fileExporter(isPresented: $isExportingLXMC, document: exportDocument, contentType: .lxmc,
+                      defaultFilename: exportFilename) { result in
+            switch result {
+            case .success:
+                ToastCenter.shared.show("洛雪歌单已导出")
+            case .failure(let error):
+                if (error as? CocoaError)?.code != .userCancelled {
+                    ToastCenter.shared.show("导出失败：\(error.localizedDescription)")
+                }
+            }
         }
     }
 
@@ -370,6 +388,17 @@ struct PlaylistDetailView: View {
                 Button("删除歌单", role: .destructive) { confirmDelete = true }
                     .disabled(isDeleting)
             }
+            // CUSTOM: coda02-port
+            Button { beginLXMCImport() } label: {
+                Label("导入洛雪歌单到本地收藏", systemImage: "square.and.arrow.down")
+            }
+            .disabled(isImportingLXMC)
+            if model.canDownloadAll {
+                Button { exportLXMC(detail) } label: {
+                    Label("导出洛雪歌单", systemImage: "square.and.arrow.up")
+                }
+                .disabled(isExportingLXMC)
+            }
             Menu {
                 Picker("排序方式", selection: $model.sortOrder) {
                     ForEach(PlaylistTrackSort.allCases, id: \.self) { order in
@@ -396,6 +425,62 @@ struct PlaylistDetailView: View {
         }
         .accessibilityLabel("更多操作")
         .accessibilityIdentifier("playlistMoreActions")
+    }
+
+    // CUSTOM: coda02-port
+    private func beginLXMCImport() {
+        guard !isImportingLXMC else { return }
+        filePicker.present([.lxmc, .json, .data], asCopy: true) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                Task { await importLXMC(from: url) }
+            case .failure(let error):
+                if (error as? CocoaError)?.code != .userCancelled {
+                    ToastCenter.shared.show("打开文件失败：\(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
+    @MainActor
+    private func importLXMC(from url: URL) async {
+        guard !isImportingLXMC else { return }
+        isImportingLXMC = true
+        defer { isImportingLXMC = false }
+        let hasSecurityScope = url.startAccessingSecurityScopedResource()
+        defer { if hasSecurityScope { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let references = try LXMCPlaylistArchive.decode(fileAt: url)
+            ToastCenter.shared.show("正在导入 \(references.count) 首歌曲到本地收藏")
+            let summary = try LXMCPlaylistImporter.addToLocalFavorites(
+                references, store: Coda02LocalFavoritesStore.shared
+            ) { completed, total in
+                if completed == total || completed.isMultiple(of: 10) {
+                    ToastCenter.shared.show("正在导入歌曲：\(completed)/\(total)")
+                }
+            }
+            ToastCenter.shared.show(
+                "导入完成：\(summary.imported) 首已加入本地收藏，\(summary.localOnly) 首未匹配音源但已保留信息，\(summary.skippedIncomplete) 首信息不完整已跳过"
+            )
+        } catch {
+            ToastCenter.shared.show("导入失败：\(error.localizedDescription)")
+        }
+    }
+
+    private func exportLXMC(_ detail: PlaylistDetail) {
+        guard model.canDownloadAll else {
+            ToastCenter.shared.show("歌单尚未完整载入，暂时无法导出")
+            return
+        }
+        do {
+            let data = try LXMCPlaylistArchive.encode(playlistID: playlistID, name: detail.name, tracks: model.tracks)
+            exportDocument = LXMCFileDocument(data: data)
+            exportFilename = LXMCPlaylistArchive.filename(for: detail.name)
+            isExportingLXMC = true
+        } catch {
+            ToastCenter.shared.show("导出失败：\(error.localizedDescription)")
+        }
     }
 
     /// Gray tracks resolve from other sources, so every track is playable.

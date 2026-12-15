@@ -796,6 +796,9 @@ private struct CoverRotationBackdrop: UIViewControllerRepresentable {
 
 public struct IOSMainWindow: View {
     @Environment(\.scenePhase) private var scenePhase
+    // CUSTOM: coda02-port
+    @AppStorage(Theme.pageBackgroundEnabledKey) private var pageBackgroundEnabled = false
+    @AppStorage(Theme.pageBackgroundColorHexKey) private var pageBackgroundColorHex = "EC4949"
     // The root observes neither the player nor its chrome flags, so playback
     // updates (buffering, quality, lyrics, queue, volume) do not re-diff the
     // entire iOS/iPadOS tree, and opening or closing the player leaves the tab
@@ -1010,6 +1013,17 @@ public struct IOSMainWindow: View {
             }
         } else {
             tabInterface
+                // CUSTOM: coda02-port
+                .background {
+                    ZStack {
+                        Theme.LikedMusic.background(resolvedColorScheme)
+                        if pageBackgroundEnabled {
+                            Coda02ProfileFluidBackground(hex: pageBackgroundColorHex)
+                        }
+                    }
+                    .ignoresSafeArea()
+                    .animation(.easeInOut(duration: 0.18), value: pageBackgroundEnabled)
+                }
                 .overlay {
                     let path = binding(for: selectedTab)
                     Group {

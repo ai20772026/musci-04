@@ -3,50 +3,69 @@ import SwiftUI
 
 struct Coda02ExploreView: View {
     @ObservedObject private var aggregate = AggregateMode.shared
-    // CUSTOM: coda02-port
-    #if os(iOS)
-    @ObservedObject private var musicFreePlugins = ExternalPluginRegistry.musicFree
-    @ObservedObject private var myGoPlugins = ExternalPluginRegistry.myGo
-    #endif
     private var phoneLayout = PhonePageLayout()
 
     var body: some View {
+        let activeProviders = Set(aggregate.browsingProviders)
+        let platforms = AppPlatformRegistry.all().filter { platform in
+            switch platform.source {
+            case .music(let provider): return activeProviders.contains(provider)
+            case .plugin: return true
+            case .bilibili: return false
+            }
+        }
         ScenePreservingScrollView {
             LazyVStack(alignment: .leading, spacing: HomeLayout.sectionSpacing) {
                 AppTabRootTitleHeader(pageGapBelow: HomeLayout.sectionSpacing + 8)
-                if aggregate.browsingProviders.isEmpty {
+                ForEach(platforms) { platform in
+                    switch platform.source {
+                    case .music(let provider):
+                        providerSection(provider)
+                    case .bilibili:
+                        EmptyView()
+                    case .plugin(let kind, let pluginID):
+                        #if os(iOS)
+                        pluginSection(platform.name, kind: kind, pluginID: pluginID)
+                        #else
+                        EmptyView()
+                        #endif
+                    }
+                }
+                if platforms.isEmpty {
                     EmptyStateView(icon: "safari", title: "没有可探索的平台",
                                    subtitle: "启用平台后，这里会按平台展示推荐歌单和排行榜")
                         .frame(minHeight: 280)
-                } else {
-                    ForEach(aggregate.browsingProviders) { provider in
-                        providerSection(provider)
-                    }
                 }
-                // CUSTOM: coda02-port
-                #if os(iOS)
-                ForEach(musicFreePlugins.plugins.filter(\.isEnabled)) { plugin in
-                    pluginSection(name: plugin.name, kind: .musicFree, pluginID: plugin.id)
-                }
-                ForEach(myGoPlugins.plugins.filter(\.isEnabled)) { plugin in
-                    pluginSection(name: plugin.name, kind: .myGo, pluginID: plugin.id)
-                }
-                #endif
                 PlayerClearanceSpacer()
             }
             .padding(.horizontal, phoneLayout.contentInset)
-            .appTabRootTitleLift()
+            .pageHeaderTopPadding(phoneLayout.contentInset)
+            .appTabRootTitleLift(pageTopPadding: phoneLayout.contentInset)
         }
         .appTabRootNavigationTitle("探索")
     }
 
     private func providerSection(_ provider: MusicProvider) -> some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.control) {
-            Text(provider.name).font(Theme.Typography.sectionTitle)
+        let playlistSlots = provider.homeDiscoverySlots.filter { !$0.showsSongRows && $0 != .radios }
+        let recommendationTitle: LocalizedStringKey
+        let recommendationDestination: Destination
+        if let first = playlistSlots.first {
+            recommendationTitle = provider == .kugou && first == .playlists
+                ? "推荐" : LocalizedStringKey(first.title)
+            recommendationDestination = .aggregate(.discovery(provider, first))
+        } else {
+            recommendationTitle = "推荐歌单"
+            recommendationDestination = .providerPlaylistCategories(provider)
+        }
+        return VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+            HStack {
+                Text(provider.name).font(Theme.Typography.sectionTitle).lineLimit(1)
+                Spacer()
+            }
             HStack(spacing: Theme.Spacing.control) {
-                browseCard("推荐", icon: "sparkles",
-                           destination: .providerPlaylistCategories(provider))
-                browseCard("歌单分类", icon: "music.note.list",
+                browseCard(recommendationTitle, icon: "sparkles",
+                           destination: recommendationDestination)
+                browseCard("其他歌单", icon: "music.note.list",
                            destination: .providerPlaylistCategories(provider))
                 browseCard("排行榜", icon: "chart.bar",
                            destination: .providerToplists(provider))
@@ -61,6 +80,7 @@ struct Coda02ExploreView: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.large).strokeBorder(.white.opacity(0.24), lineWidth: 0.5))
+        .accessibilityIdentifier("explore-provider-\(provider.rawValue)")
     }
 
     private func browseCard(_ title: LocalizedStringKey, icon: String, destination: Destination) -> some View {
@@ -80,9 +100,11 @@ struct Coda02ExploreView: View {
     #if os(iOS)
     private func pluginSection(name: String, kind: ExternalPluginKind, pluginID: String) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.control) {
-            HStack {
-                Image(systemName: "puzzlepiece.extension").foregroundStyle(Theme.accent)
-                Text(name).font(Theme.Typography.sectionTitle)
+        HStack(spacing: Theme.Spacing.control) {
+            Image(systemName: "puzzlepiece.extension")
+                .font(.system(size: 24))
+                .foregroundStyle(Theme.accent)
+            Text(name).font(Theme.Typography.sectionTitle).lineLimit(1)
                 Spacer()
             }
             NavigationLink(value: Destination.externalPluginBrowse(.init(
@@ -97,6 +119,7 @@ struct Coda02ExploreView: View {
         }
         .padding(Theme.Spacing.component)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
+        .accessibilityIdentifier("explore-plugin-\(kind.rawValue)-\(pluginID)")
     }
     #endif
 }

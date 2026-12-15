@@ -413,7 +413,8 @@ private struct ListeningReportHero: View {
 struct ReportGradient: View {
     /// Before artwork is known, or for songs without one: the app's red, deepened.
     static let fallback = ArtworkColors(primary: Theme.accentDeep,
-                                        secondary: Color(red: 0.22, green: 0.05, blue: 0.16))
+                                        secondary: Color(red: 0.22, green: 0.05, blue: 0.16),
+                                        accentHex: "C92929")
 
     let palette: ArtworkColors
     var cover: String?

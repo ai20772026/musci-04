@@ -69,8 +69,29 @@ final class FoliaModMarketStore: ObservableObject {
         _ = try FoliaModManager.shared.install(
             data: data,
             origin: "market:\(origin.absoluteString)",
-            expectedSHA256: entry.download.sha256
+            expectedSHA256: entry.download.sha256,
+            expectedDigest: entry.digest
         )
+    }
+
+    // CUSTOM: folia-mod-port
+    func search(_ query: String) -> [FoliaModCatalogEntry] {
+        let normalized = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !normalized.isEmpty else { return catalog?.mods ?? [] }
+        return catalog?.mods.filter { entry in
+            [
+                entry.id,
+                entry.name,
+                entry.author,
+                entry.description,
+                entry.category,
+                entry.kind,
+                entry.origin,
+                entry.channel,
+            ].compactMap { $0 }.joined(separator: "\n").lowercased().contains(normalized)
+                || (entry.tags ?? []).contains { $0.lowercased().contains(normalized) }
+                || (entry.permissions ?? []).contains { $0.lowercased().contains(normalized) }
+        } ?? []
     }
 
     func loadReadme(_ entry: FoliaModCatalogEntry) async -> String? {

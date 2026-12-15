@@ -30,8 +30,18 @@ final class PlaylistContent: ObservableObject {
     init(playlistID: Int,
          snapshots: PlaylistSnapshotStore? = .shared,
          accountScope: @escaping @MainActor () -> String? = { AccountStore.shared.offlineScope },
-         detailLoader: @escaping (Int) async throws -> PlaylistDetailPage = { try await MusicLibrary.playlistDetail(id: $0) },
-         tracksLoader: @escaping ([Int]) async throws -> SongDetailPage = { try await MusicLibrary.songDetails(ids: $0) }) {
+         detailLoader: @escaping (Int) async throws -> PlaylistDetailPage = { id in
+             let provider = await AccountStore.shared.provider(for: id)
+             return try await MusicProviderContext.scope(provider) {
+                 try await MusicLibrary.playlistDetail(id: id)
+             }
+         },
+         tracksLoader: @escaping ([Int]) async throws -> SongDetailPage = { ids in
+             let provider = await AccountStore.shared.provider(for: ids.first)
+             return try await MusicProviderContext.scope(provider) {
+                 try await MusicLibrary.songDetails(ids: ids)
+             }
+         }) {
         self.playlistID = playlistID
         self.detailLoader = detailLoader
         self.tracksLoader = tracksLoader

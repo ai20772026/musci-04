@@ -66,6 +66,9 @@ private struct MainWindowAmbientLayer: View {
 }
 
 struct MainWindow: View {
+    // CUSTOM: coda02-port
+    @AppStorage(Theme.pageBackgroundEnabledKey) private var pageBackgroundEnabled = false
+    @AppStorage(Theme.pageBackgroundColorHexKey) private var pageBackgroundColorHex = "EC4949"
     private let externalPath: Binding<[Destination]>?
 #if os(macOS)
     @Environment(\.openWindow) private var openWindow
@@ -448,6 +451,15 @@ struct MainWindow: View {
                         .zIndex(1)
                 }
             }
+            .background {
+                ZStack {
+                        Theme.LikedMusic.background(colorScheme)
+                        if pageBackgroundEnabled {
+                            Coda02ProfileFluidBackground(hex: pageBackgroundColorHex)
+                        }
+                }
+                .animation(.easeInOut(duration: 0.18), value: pageBackgroundEnabled)
+            }
         }
         #else
         let topInset: CGFloat = isFullScreen ? 12 : 6
@@ -463,7 +475,15 @@ struct MainWindow: View {
                     .zIndex(1)
             }
         }
-        .background(Theme.LikedMusic.background(colorScheme))
+        .background {
+            ZStack {
+                Theme.LikedMusic.background(colorScheme)
+                if pageBackgroundEnabled {
+                    Coda02ProfileFluidBackground(hex: pageBackgroundColorHex)
+                }
+            }
+            .animation(.easeInOut(duration: 0.18), value: pageBackgroundEnabled)
+        }
         #endif
     }
 

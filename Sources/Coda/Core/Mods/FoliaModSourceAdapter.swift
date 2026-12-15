@@ -27,13 +27,26 @@ enum FoliaModSourceAdapter {
     }
 
     static func restoreLogin(for provider: MusicProvider) {
-        guard provider == AccountStore.shared.provider else { return }
-        Task { await AccountStore.shared.changeProvider(provider) }
+        guard AccountStore.shared.isLoggedIn(on: provider) else { return }
+        Task {
+            if provider == AccountStore.shared.provider {
+                await AccountStore.shared.changeProvider(provider)
+            } else {
+                await AggregateMode.shared.refresh(force: true)
+            }
+        }
     }
 
     static func restoreLogins(in manifest: FoliaModManifest) {
         for provider in providers(in: manifest) {
             restoreLogin(for: provider)
         }
+    }
+
+    // CUSTOM: folia-mod-port
+    static func supportsSearch(in manifest: FoliaModManifest) -> Bool {
+        manifest.sources?.contains(where: {
+            provider(for: $0.id) != nil && ($0.requires ?? []).contains("search@1")
+        }) == true
     }
 }

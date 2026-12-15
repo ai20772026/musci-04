@@ -502,10 +502,16 @@ struct SearchView: View {
                     if aggregating || AppPlatformRegistry.all().contains(where: { $0.source.isPlugin }) {
                         scopePicker
                     } else {
-                        SearchTabPicker(model: model)
+                        SearchTabPicker(model: model, selectedColor: searchAccentColor,
+                                        tabs: SearchViewModel.Tab.allCases)
                     }
                     #else
-                    if aggregating { scopePicker } else { SearchTabPicker(model: model) }
+                    if aggregating {
+                        scopePicker
+                    } else {
+                        SearchTabPicker(model: model, selectedColor: searchAccentColor,
+                                        tabs: SearchViewModel.Tab.allCases)
+                    }
                     #endif
                     // CUSTOM: coda02-port
                     #if os(iOS)
@@ -533,7 +539,9 @@ struct SearchView: View {
                 }
                 PlayerClearanceSpacer()
             }
-            .appTabRootTitleLift()
+            .pageHeaderTopPadding(phoneLayout.contentInset)
+            .appTabRootTitleLift(pageTopPadding: phoneLayout.contentInset)
+            .padding(.bottom, phoneLayout.isEnabled ? AppTabRootTitleHeader.barOverlap : 0)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -569,6 +577,22 @@ struct SearchView: View {
         return .merged
     }
 
+    // CUSTOM: coda02-port
+    private var searchAccentColor: Color {
+        switch session.scope {
+        case .all:
+            return mode.searchProviders.isEmpty
+                ? (MusicProviderContext.shared.current.palette.first ?? Theme.accent)
+                : Theme.accent
+        case .platform(let provider):
+            return provider.palette.first ?? Theme.accent
+        #if os(iOS)
+        case .plugin:
+            return Theme.accent
+        #endif
+        }
+    }
+
     /// End text input before replacing the query: an active iPad input
     /// session can otherwise keep its own text and swallow the chip tap.
     private func applyKeyword(_ keyword: String) {
@@ -580,39 +604,102 @@ struct SearchView: View {
     }
 
     private var scopePicker: some View {
-        Picker("", selection: $session.scope) {
-            Text("综合").tag(SearchSession.Scope.all)
-            ForEach(mode.searchProviders) { provider in
-                Text(provider.shortName).tag(SearchSession.Scope.platform(provider))
-            }
-            // CUSTOM: coda02-port
-            #if os(iOS)
-            ForEach(AppPlatformRegistry.all().filter { $0.source.isPlugin }) { platform in
-                if case .plugin(let kind, let pluginID) = platform.source {
-                    Text(platform.name).tag(SearchSession.Scope.plugin(kind, pluginID))
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Theme.Spacing.small) {
+                scopeChip("聚合搜索", selected: session.scope == .all, color: Theme.accent,
+                          systemImage: "magnifyingglass") {
+                    session.scope = .all
+                }
+                ForEach(searchablePlatforms) { platform in
+                    switch platform.source {
+                    case .music(let provider):
+                        scopeChip(platform.name, selected: session.scope == .platform(provider),
+                                  color: provider.palette.first ?? Theme.accent) {
+                            session.scope = .platform(provider)
+                        }
+                    case .bilibili:
+                        EmptyView()
+                    case .plugin(let kind, let pluginID):
+                        scopeChip(platform.name, selected: session.scope == .plugin(kind, pluginID),
+                                  color: Theme.accent, systemImage: "puzzlepiece.extension.fill") {
+                            session.scope = .plugin(kind, pluginID)
+                        }
+                    }
                 }
             }
-            #endif
+            .padding(.horizontal, Theme.Layout.contentInset)
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .padding(.horizontal, Theme.Layout.contentInset)
         .accessibilityIdentifier("searchScopePicker")
+    }
+
+    // CUSTOM: coda02-port
+    private func scopeChip(_ title: String, selected: Bool, color: Color,
+                           systemImage: String? = nil, action: @escaping () -> Void) -> some View {
+        SearchOptionChip(title: title, selected: selected, color: color,
+                         systemImage: systemImage, action: action)
+    }
+
+    private var searchablePlatforms: [AppPlatform] {
+        var seenNames = Set<String>()
+        return AppPlatformRegistry.all().filter { platform in
+            if let provider = platform.provider, !provider.supports(.searchSongs) { return false }
+            let key = platform.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            return !key.isEmpty && seenNames.insert(key).inserted
+        }
     }
 }
 
 private struct SearchTabPicker: View {
     @ObservedObject var model: SearchViewModel
+    let selectedColor: Color
+    let tabs: [SearchViewModel.Tab]
 
     var body: some View {
-        Picker("", selection: $model.tab) {
-            ForEach(SearchViewModel.Tab.allCases.filter { SearchViewModel.supports($0, provider: MusicProviderContext.shared.current) }) { tab in
-                Text(LocalizedStringKey(tab.rawValue)).tag(tab)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Theme.Spacing.small) {
+                ForEach(tabs.filter { SearchViewModel.supports($0, provider: MusicProviderContext.shared.current) }) { tab in
+                    SearchOptionChip(title: tab.rawValue, selected: model.tab == tab,
+                                     color: selectedColor) {
+                        model.tab = tab
+                    }
+                }
             }
+            .padding(.horizontal, Theme.Layout.contentInset)
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
-        .padding(.horizontal, Theme.Layout.contentInset)
+        .accessibilityIdentifier("searchResultCategoryPicker")
+        .aboveHorizontalScroller()
+    }
+}
+
+// CUSTOM: coda02-port
+private struct SearchOptionChip: View {
+    let title: String
+    let selected: Bool
+    let color: Color
+    var systemImage: String? = nil
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Theme.Spacing.tight) {
+                if let systemImage {
+                    Image(systemName: systemImage).font(.system(size: 12, weight: .semibold))
+                }
+                Text(title).lineLimit(1)
+            }
+            .font(Theme.Typography.caption.weight(selected ? .semibold : .medium))
+            .foregroundStyle(selected ? color : Color.primary)
+            .padding(.horizontal, Theme.Spacing.component)
+            .padding(.vertical, Theme.Spacing.small)
+            .background(selected ? color.opacity(0.15) : Color.primary.opacity(0.055),
+                        in: Capsule())
+            .overlay(Capsule().strokeBorder(
+                selected ? color.opacity(0.55) : Color.primary.opacity(0.08),
+                lineWidth: 0.8))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 }
 

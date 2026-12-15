@@ -4,6 +4,10 @@ import Foundation
 struct FoliaLocalizedText: Codable, Hashable, Sendable {
     var values: [String: String]
 
+    init(values: [String: String]) {
+        self.values = values
+    }
+
     init(from decoder: Decoder) throws {
         let container = try decoder.singleValueContainer()
         if let text = try? container.decode(String.self) {
@@ -39,6 +43,15 @@ struct FoliaModSourceManifest: Codable, Hashable, Sendable {
         var inLang: String?
         var vi: String?
         var raw: String?
+
+        init(zhCN: String? = nil, en: String? = nil, inLang: String? = nil,
+             vi: String? = nil, raw: String? = nil) {
+            self.zhCN = zhCN
+            self.en = en
+            self.inLang = inLang
+            self.vi = vi
+            self.raw = raw
+        }
 
         init(from decoder: Decoder) throws {
             let container = try decoder.singleValueContainer()
@@ -136,6 +149,12 @@ struct FoliaModCatalogEntry: Codable, Identifiable, Hashable, Sendable {
     var category: String?
     var tags: [String]?
     var permissions: [String]?
+    // CUSTOM: folia-mod-port
+    var experimental: [String]?
+    var embedOrigins: [String]?
+    var depends: [String]?
+    var folia: String?
+    var digest: String?
     var download: Download
     var preview: Preview?
     var owners: [Owner]?

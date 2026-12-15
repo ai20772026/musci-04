@@ -38,8 +38,10 @@ final class FoliaModManager: ObservableObject {
         return root
     }
 
-    func install(data: Data, origin: String, expectedSHA256: String? = nil) throws -> InstalledFoliaMod {
-        let staged = try FoliaModArchive.staged(data, expectedSHA256: expectedSHA256)
+    func install(data: Data, origin: String, expectedSHA256: String? = nil,
+                 expectedDigest: String? = nil) throws -> InstalledFoliaMod {
+        let staged = try FoliaModArchive.staged(data, expectedSHA256: expectedSHA256,
+                                                expectedDigest: expectedDigest)
         let target = try FoliaModArchive.install(staged)
         var updated = mods.filter { $0.id != staged.manifest.id }
         let mod = InstalledFoliaMod(

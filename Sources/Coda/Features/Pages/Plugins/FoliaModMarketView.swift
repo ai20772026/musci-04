@@ -7,6 +7,11 @@ struct FoliaModMarketView: View {
     @ObservedObject private var manager = FoliaModManager.shared
     @StateObject private var filePicker = FilePicker()
     @State private var errorMessage: String?
+    @State private var searchText = ""
+
+    private var filteredEntries: [FoliaModCatalogEntry] {
+        market.search(searchText)
+    }
 
     var body: some View {
         Form {
@@ -27,6 +32,11 @@ struct FoliaModMarketView: View {
                                 Text("音源适配：\(providers.joined(separator: "、"))")
                                     .font(Theme.Typography.caption)
                                     .foregroundStyle(.secondary)
+                            }
+                            if FoliaModSourceAdapter.supportsSearch(in: mod.manifest) {
+                                Label("支持搜索", systemImage: "magnifyingglass")
+                                    .font(Theme.Typography.caption)
+                                    .foregroundStyle(Theme.accent)
                             }
                         }
                         Spacer()
@@ -50,6 +60,9 @@ struct FoliaModMarketView: View {
             }
 
             Section("Folia 模组市场") {
+                TextField("搜索模组、音源或权限", text: $searchText)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
                 if market.isLoading, market.catalog == nil {
                     ProgressView("正在加载模组市场…")
                         .frame(maxWidth: .infinity)
@@ -59,7 +72,11 @@ struct FoliaModMarketView: View {
                         .foregroundStyle(.orange)
                 }
                 if let catalog = market.catalog {
-                    ForEach(catalog.mods) { entry in
+                    if filteredEntries.isEmpty {
+                        EmptyStateView(icon: "magnifyingglass", title: "没有找到匹配模组")
+                            .frame(minHeight: 160)
+                    }
+                    ForEach(filteredEntries) { entry in
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(entry.name ?? entry.id)
@@ -71,6 +88,11 @@ struct FoliaModMarketView: View {
                                         .font(Theme.Typography.caption)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(2)
+                                }
+                                if entry.kind == "source" {
+                                    Label("音源模组", systemImage: "waveform")
+                                        .font(Theme.Typography.caption)
+                                        .foregroundStyle(Theme.accent)
                                 }
                             }
                             Spacer()

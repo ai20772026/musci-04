@@ -49,6 +49,7 @@ let package = Package(
         .target(
             name: "CodaCore",
             dependencies: [
+                "CodaGzip",
                 .product(name: "Sparkle", package: "Sparkle", condition: .when(platforms: [.macOS])),
             ],
             path: "Sources/Coda",
@@ -62,6 +63,12 @@ let package = Package(
             swiftSettings: [
                 .swiftLanguageMode(.v5),
             ]
+        ),
+        .target(
+            name: "CodaGzip",
+            path: "Sources/CodaGzip",
+            publicHeadersPath: "include",
+            linkerSettings: [.linkedLibrary("z")]
         ),
         .executableTarget(
             name: "CodaLauncher",

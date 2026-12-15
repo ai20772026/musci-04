@@ -25,7 +25,8 @@ enum FoliaModArchiveError: LocalizedError {
 }
 
 enum FoliaModArchive {
-    static func staged(_ data: Data, expectedSHA256: String? = nil) throws -> (directory: URL, manifest: FoliaModManifest, digest: String) {
+    static func staged(_ data: Data, expectedSHA256: String? = nil,
+                       expectedDigest: String? = nil) throws -> (directory: URL, manifest: FoliaModManifest, digest: String) {
         if let expectedSHA256, !expectedSHA256.isEmpty {
             let actual = Data(SHA256.hash(data: data)).hexString
             guard actual.lowercased() == expectedSHA256.lowercased() else { throw FoliaModArchiveError.digestMismatch }
@@ -60,6 +61,11 @@ enum FoliaModArchive {
             throw FoliaModArchiveError.invalidVersion
         }
         let digest = try PluginArchive.digest(of: staging)
+        if let expectedDigest, !expectedDigest.isEmpty {
+            guard digest.lowercased() == expectedDigest.lowercased() else {
+                throw FoliaModArchiveError.digestMismatch
+            }
+        }
         return (staging, manifest, digest)
     }
 

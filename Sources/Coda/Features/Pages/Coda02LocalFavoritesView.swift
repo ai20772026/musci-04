@@ -8,6 +8,7 @@ struct Coda02LocalFavoritesView: View {
     private let player = PlayerService.shared
     private var trackLayout = MusicLibraryTrackLayout()
     private var displayedTracks: [Track] { sort.tracks(favorites.tracks, matching: filter) }
+    private var playableTracks: [Track] { displayedTracks.filter { !$0.isLocalOnly } }
 
     var body: some View {
         TrackListScrollView(trackIDs: displayedTracks.map(\.id), style: .compact, spacing: Theme.Spacing.component) {
@@ -25,7 +26,7 @@ struct Coda02LocalFavoritesView: View {
                         Spacer()
                         Button("播放全部", systemImage: "play.fill") { playDisplayedTracks() }
                             .buttonStyle(.borderedProminent)
-                            .disabled(displayedTracks.isEmpty)
+                            .disabled(playableTracks.isEmpty)
                     }
                     .padding(.horizontal, Theme.Layout.contentInset)
                 }
@@ -49,10 +50,10 @@ struct Coda02LocalFavoritesView: View {
     }
 
     private func playDisplayedTracks() {
-        guard !displayedTracks.isEmpty else {
+        guard !playableTracks.isEmpty else {
             ToastCenter.shared.show("没有可播放的本地收藏歌曲")
             return
         }
-        player.play(tracks: displayedTracks, source: .none, context: .recents)
+        player.play(tracks: playableTracks, source: .none, context: .recents)
     }
 }

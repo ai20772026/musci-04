@@ -14,14 +14,18 @@ struct ProfileDetailLayout: DynamicProperty {
 struct ProfileDetailPage<Content: View>: View {
     var artworkBackdropURL: String?
     var usesArtworkBackdrop: Bool
+    // CUSTOM: coda02-port
+    var pageBackgroundColor: Color?
     @ViewBuilder var content: () -> Content
     private var layout = ProfileDetailLayout()
     @Environment(\.colorScheme) private var colorScheme
 
     init(artworkBackdropURL: String? = nil, usesArtworkBackdrop: Bool = false,
+         pageBackgroundColor: Color? = nil,
          @ViewBuilder content: @escaping () -> Content) {
         self.artworkBackdropURL = artworkBackdropURL
         self.usesArtworkBackdrop = usesArtworkBackdrop
+        self.pageBackgroundColor = pageBackgroundColor
         self.content = content
     }
 
@@ -31,6 +35,8 @@ struct ProfileDetailPage<Content: View>: View {
                 content()
             }
         }
+        // CUSTOM: coda02-port
+        .preference(key: AppPageBackgroundKey.self, value: pageBackgroundColor)
         .modifier(DetailArtworkBackground(artworkURL: artworkBackdropURL,
                                          enabled: usesArtworkBackdrop))
     }

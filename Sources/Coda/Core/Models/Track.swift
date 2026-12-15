@@ -42,6 +42,8 @@ struct Track: Codable, Hashable, Identifiable {
     let name: String
     let platformSong: ProviderSong?
     // CUSTOM: coda02-port
+    let localID: String?
+    // CUSTOM: coda02-port
     let externalPlugin: ExternalPluginTrackReference?
     let artists: [ArtistRef]
     let album: AlbumRef
@@ -62,14 +64,15 @@ struct Track: Codable, Hashable, Identifiable {
     var provider: MusicProvider { platformSong.flatMap { MusicProvider(rawValue: $0.source.rawValue) } ?? .netease }
     // CUSTOM: coda02-port
     var identityKey: String {
-        externalPlugin?.identityKey ?? "\(provider.rawValue):\(id)"
+        if let localID { return "local:\(localID)" }
+        return externalPlugin?.identityKey ?? "\(provider.rawValue):\(id)"
     }
     var artistNames: String { artists.map(\.name).joined(separator: " / ") }
     var duration: TimeInterval { TimeInterval(durationMS) / 1000 }
     var subtitle: String? { transNames.first ?? alias.first }
 
     private enum CodingKeys: String, CodingKey {
-        case id, name, platformSong
+        case id, name, platformSong, localID
         // CUSTOM: coda02-port
         case externalPlugin
         case ar, artists
@@ -83,6 +86,7 @@ struct Track: Codable, Hashable, Identifiable {
         self.id = id
         name = song.name
         platformSong = song
+        localID = nil
         self.artists = artists
         self.album = album
         durationMS = Int(song.duration * 1000)
@@ -106,6 +110,7 @@ struct Track: Codable, Hashable, Identifiable {
         self.id = id
         self.name = name
         platformSong = nil
+        localID = nil
         self.externalPlugin = externalPlugin
         self.artists = artists
         self.album = album
@@ -121,11 +126,34 @@ struct Track: Codable, Hashable, Identifiable {
         embeddedPrivilege = nil
     }
 
+    // CUSTOM: coda02-port
+    init(localID: String, name: String, artists: [ArtistRef], album: AlbumRef, durationMS: Int) {
+        id = ExternalPluginTrackReference.localTrackID(pluginID: "lxmc-local", remoteID: localID)
+        self.name = name
+        platformSong = nil
+        self.localID = localID
+        externalPlugin = nil
+        self.artists = artists
+        self.album = album
+        self.durationMS = durationMS
+        alias = []
+        transNames = []
+        fee = 0
+        mvID = 0
+        trackNo = 0
+        disc = nil
+        noCopyright = false
+        isCloud = false
+        embeddedPrivilege = nil
+    }
+
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
         name = (try? c.decode(String.self, forKey: .name)) ?? ""
         platformSong = try c.decodeIfPresent(ProviderSong.self, forKey: .platformSong)
+        // CUSTOM: coda02-port
+        localID = try c.decodeIfPresent(String.self, forKey: .localID)
         // CUSTOM: coda02-port
         externalPlugin = try c.decodeIfPresent(ExternalPluginTrackReference.self, forKey: .externalPlugin)
         let kugouRefs = platformSong.flatMap { $0.source == .kugou ? Self.legacyKugouCredits(of: $0) : nil }
@@ -154,6 +182,8 @@ struct Track: Codable, Hashable, Identifiable {
         try c.encode(id, forKey: .id)
         try c.encode(name, forKey: .name)
         try c.encodeIfPresent(platformSong, forKey: .platformSong)
+        // CUSTOM: coda02-port
+        try c.encodeIfPresent(localID, forKey: .localID)
         // CUSTOM: coda02-port
         try c.encodeIfPresent(externalPlugin, forKey: .externalPlugin)
         try c.encode(artists, forKey: .ar)
@@ -200,6 +230,9 @@ enum TrackPlayability: Hashable {
 }
 
 extension Track {
+    // CUSTOM: coda02-port
+    var isLocalOnly: Bool { localID != nil }
+
     /// Mirrors YesPlayMusic's `isTrackPlayable` decision chain,
     /// with the VIP check widened to cover 黑胶 SVIP (vipType 110 etc).
     func playability(privilege: TrackPrivilege?, isLoggedIn: Bool, vipType: Int) -> TrackPlayability {

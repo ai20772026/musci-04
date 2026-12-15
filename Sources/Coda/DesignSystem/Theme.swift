@@ -6,6 +6,20 @@ enum Theme {
     /// NetEase red, tuned slightly warmer for macOS.
     static let accent = Color(red: 0.925, green: 0.286, blue: 0.286) // #EC4949
     static let accentDeep = Color(red: 0.788, green: 0.161, blue: 0.161) // #C92929
+    // CUSTOM: coda02-port
+    static let pageBackgroundEnabledKey = "localProfile.pageBackgroundEnabled"
+    static let pageBackgroundColorHexKey = "localProfile.pageBackgroundColorHex"
+
+    // CUSTOM: coda02-port
+    static func color(fromHex value: String) -> Color? {
+        let hex = value.hasPrefix("#") ? String(value.dropFirst()) : value
+        guard hex.count == 6, let rgb = UInt32(hex, radix: 16) else { return nil }
+        return Color(
+            red: Double((rgb >> 16) & 0xff) / 255,
+            green: Double((rgb >> 8) & 0xff) / 255,
+            blue: Double(rgb & 0xff) / 255
+        )
+    }
 
     /// Shared translucent surface for the iPad navigation and playback bars.
     static let barMaterial: Material = .regular
