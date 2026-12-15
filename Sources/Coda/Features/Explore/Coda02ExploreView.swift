@@ -53,7 +53,7 @@ struct Coda02ExploreView: View {
         let recommendationDestination: Destination
         if let first = playlistSlots.first {
             recommendationTitle = provider == .kugou && first == .playlists
-                ? "推荐" : LocalizedStringKey(first.title)
+                ? "推荐" : LocalizedStringKey(provider.homeTitle(for: first))
             recommendationDestination = .aggregate(.discovery(provider, first))
         } else {
             recommendationTitle = "推荐歌单"
