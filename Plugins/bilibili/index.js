@@ -101,9 +101,9 @@ module.exports.activate = function (coda) {
       '%' + character.charCodeAt(0).toString(16).toUpperCase());
   }
 
-  function signedSearchURL(keyword, page, limit, salt) {
+  function signedSearchURL(keyword, type, page, limit, salt) {
     const fields = {
-      search_type: 'video',
+      search_type: type,
       keyword,
       page: String(Math.max(1, page)),
       pagesize: String(Math.min(50, Math.max(1, limit))),
@@ -114,6 +114,126 @@ module.exports.activate = function (coda) {
       .join('&');
     const signature = coda.crypto.md5(query + salt, 'hex');
     return API + '/x/web-interface/wbi/search/type?' + query + '&w_rid=' + signature;
+  }
+
+  const videoSearchCache = new Map();
+  const videoSearchPageSize = 20;
+  const videoSearchCacheLifetime = 5 * 60 * 1000;
+
+  function videoSearchState(keyword) {
+    let state = videoSearchCache.get(keyword);
+    if (state && Date.now() - state.createdAt < videoSearchCacheLifetime) {
+      videoSearchCache.delete(keyword);
+      videoSearchCache.set(keyword, state);
+      return state;
+    }
+    state = { createdAt: Date.now(), items: [], nextPage: 1, total: 0, hasMore: true, inFlight: null };
+    videoSearchCache.set(keyword, state);
+    while (videoSearchCache.size > 12) videoSearchCache.delete(videoSearchCache.keys().next().value);
+    return state;
+  }
+
+  async function mapConcurrent(items, concurrency, transform) {
+    const mapped = new Array(items.length);
+    let next = 0;
+    const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+      while (next < items.length) {
+        const index = next++;
+        mapped[index] = await transform(items[index]);
+      }
+    });
+    await Promise.all(workers);
+    return mapped.flat();
+  }
+
+  async function expandVideoResult(item, force = false) {
+    const firstPart = toSong(item);
+    if (!firstPart) return [];
+    if (!force && integer(item.videos) <= 1) return [firstPart];
+    const video = await getVideo(text(item.bvid));
+    return video.pages.length ? video.pages.map((page) => videoPageSong(video, page)) : [firstPart];
+  }
+
+  async function loadVideoSearchPage(state, keyword) {
+    await ensureSession();
+    const salt = await wbiSalt();
+    const payload = await json(signedSearchURL(keyword, 'video', state.nextPage, videoSearchPageSize, salt), {
+      headers: { Referer: 'https://search.bilibili.com/' },
+    });
+    const data = payload.data || {};
+    const rows = Array.isArray(data.result) ? data.result.filter((item) => item && item.bvid) : [];
+    state.items.push.apply(state.items, await mapConcurrent(rows, 4, (item) => expandVideoResult(item)));
+    state.total = integer(data.numResults);
+    state.hasMore = state.total > state.nextPage * videoSearchPageSize || rows.length >= videoSearchPageSize;
+    state.nextPage += 1;
+  }
+
+  async function fillVideoSearch(state, keyword, targetCount) {
+    while (state.items.length < targetCount && state.hasMore) {
+      if (!state.inFlight) {
+        const request = loadVideoSearchPage(state, keyword);
+        state.inFlight = request;
+        try {
+          await request;
+        } finally {
+          if (state.inFlight === request) state.inFlight = null;
+        }
+      } else {
+        await state.inFlight;
+      }
+    }
+    return state;
+  }
+
+  async function searchCreators(keyword, limit, offset) {
+    await ensureSession();
+    const safeLimit = Math.min(50, Math.max(1, integer(limit) || 20));
+    const safeOffset = Math.max(0, integer(offset));
+    const page = Math.floor(safeOffset / safeLimit) + 1;
+    const salt = await wbiSalt();
+    const payload = await json(signedSearchURL(keyword, 'bili_user', page, safeLimit, salt), {
+      headers: { Referer: 'https://search.bilibili.com/' },
+    });
+    const data = payload.data || {};
+    const rows = Array.isArray(data.result) ? data.result : [];
+    const items = rows.map((item) => ({
+      id: text(integer(item.mid)),
+      name: text(item.uname || item.name),
+      coverUrl: safeUrl(item.upic || item.face),
+      description: stripHtml(item.sign),
+      songCount: integer(item.videos),
+    })).filter((item) => item.id !== '0' && item.name);
+    const total = integer(data.numResults);
+    return { items, total, hasMore: safeOffset + items.length < total };
+  }
+
+  async function creatorDetail(artist) {
+    const mid = text(artist.id);
+    const profilePayload = await json(API + '/x/space/acc/info?mid=' + encodeURIComponent(mid), {
+      headers: { Referer: 'https://space.bilibili.com/' + encodeURIComponent(mid) },
+    });
+    const profile = profilePayload.data || {};
+    const videoPayload = await json(API + '/x/space/arc/search?mid=' + encodeURIComponent(mid)
+      + '&pn=1&ps=20&order=pubdate', {
+      headers: { Referer: 'https://space.bilibili.com/' + encodeURIComponent(mid) },
+    });
+    const list = videoPayload.data && videoPayload.data.list;
+    const videos = list && Array.isArray(list.vlist) ? list.vlist : [];
+    const songs = await mapConcurrent(videos, 4, (item) => expandVideoResult({
+      ...item,
+      author: item.author || profile.name,
+      mid,
+    }, true));
+    return {
+      artist: {
+        id: mid,
+        name: text(profile.name || artist.name),
+        coverUrl: safeUrl(profile.face) || artist.coverUrl,
+        description: stripHtml(profile.sign || artist.description),
+        songCount: integer(profile.archive_count),
+      },
+      songs,
+    };
   }
 
   function toSong(item) {
@@ -420,7 +540,7 @@ module.exports.activate = function (coda) {
       'search@1': {
         async searchSongs(keyword, limit, offset) {
           const query = text(keyword).trim();
-          const safeLimit = Math.min(50, Math.max(1, integer(limit) || 20));
+          const safeLimit = Math.min(100, Math.max(1, integer(limit) || 20));
           const safeOffset = Math.max(0, integer(offset));
           if (!query) return { items: [], hasMore: false };
 
@@ -432,24 +552,22 @@ module.exports.activate = function (coda) {
               : video.pages;
             const items = pages.slice(safeOffset, safeOffset + safeLimit)
               .map((item) => videoPageSong(video, item));
-            return { items, hasMore: safeOffset + items.length < pages.length };
+            return { items, total: pages.length, hasMore: safeOffset + items.length < pages.length };
           }
 
-          await ensureSession();
-          const salt = await wbiSalt();
-          const page = Math.floor(safeOffset / safeLimit) + 1;
-          const payload = await json(signedSearchURL(query, page, safeLimit, salt), {
-            headers: { Referer: 'https://search.bilibili.com/' },
-          });
-          const rows = payload.data && Array.isArray(payload.data.result) ? payload.data.result : [];
-          const items = rows.filter((item) => item && item.bvid).map(toSong).filter(Boolean);
-          const total = integer(payload.data && payload.data.numResults);
-          const result = {
+          const state = await fillVideoSearch(videoSearchState(query), query, safeOffset + safeLimit);
+          const items = state.items.slice(safeOffset, safeOffset + safeLimit);
+          const hasMore = state.hasMore || state.items.length > safeOffset + items.length;
+          return {
             items,
-            hasMore: total > 0 ? safeOffset + items.length < total : rows.length >= safeLimit,
+            total: state.items.length + (hasMore ? 1 : 0),
+            hasMore,
           };
-          if (total > 0) result.total = total;
-          return result;
+        },
+        async searchArtists(keyword, limit, offset) {
+          const query = text(keyword).trim();
+          if (!query) return { items: [], total: 0, hasMore: false };
+          return searchCreators(query, limit, offset);
         },
         async suggestions(keyword, limit) {
           const query = text(keyword).trim();
@@ -524,6 +642,9 @@ module.exports.activate = function (coda) {
       },
       'catalog@1': {
         timeoutMs: 60000,
+        async getArtistDetail(artist) {
+          return creatorDetail(artist);
+        },
         async getPlaylistDetail(playlist) {
           const data = playlist.data || {};
           const folderID = integer(data.folderId ||

@@ -33,7 +33,7 @@
 | 音乐库竖屏账号头部 | `Sources/Coda/Features/Pages/Coda02LibraryAccountHeader.swift`、`Sources/Coda/Features/Pages/LibraryView.swift` | 独立移植 Coda-02 账号头像堆叠、横向滑动/点按切换、账号名称和快捷操作；沿用 Coda-09 登录、云盘和更多菜单路由 |
 | 横屏左侧导航入口 | `Sources/Coda/Features/GlassTabBar.swift`、`Sources/Coda/Features/Navigation.swift`、`Sources/Coda/Features/SidebarView.swift`、`Sources/Coda/Features/MainWindow.swift` | 横屏快捷导航按“推荐、探索、搜索、音乐库”排列，探索使用独立目的地，不再复用搜索入口 |
 | iOS 26 与兼容 Tab | `Sources/Coda/Features/IOSMainWindow.swift` | 同时接入原生 iOS 26 Tab 和 iOS 16–25 自定义标签界面，保留现有 mini player、缩放及横屏底栏逻辑 |
-| 全局动效 | `Sources/Coda/Features/Shared/Coda02ProfileFluidBackground.swift`、`Sources/Coda/Features/Shared/Coda02PageBackgroundStyle.swift`、`Sources/Coda/Features/IOSMainWindow.swift`、`Sources/Coda/Features/MainWindow.swift`、Coda-09 现有动画令牌 | 启用流体背景时页面根视图透明、切页不闪现或消失；统一切换、淡入、弹簧和 reduced-motion 行为 |
+| 全局动效 | `Sources/Coda/Features/Shared/Coda02ProfileFluidBackground.swift`、`Sources/Coda/Features/Shared/Coda02PageBackgroundStyle.swift`、`Sources/Coda/Features/IOSMainWindow.swift`、`Sources/Coda/Features/MainWindow.swift`、Coda-09 现有动画令牌 | 页面根视图和滚动容器保持透明，由窗口背景提供纯色回退或流体背景，避免页面级纯色覆盖全局或自定义流体动效；统一切换、淡入、弹簧和 reduced-motion 行为 |
 
 ## 功能
 
@@ -71,7 +71,7 @@
 
 | 修复项 | 根因 | 成功实现逻辑 | 关键文件 | 合并注意 |
 |---|---|---|---|---|
-| 页面流体动效切页闪现/消失 | 页面根视图仍绘制不透明背景，覆盖全局流体层；切页重挂载时背景先显示再消失 | 新增 `Coda02PageBackgroundStyle`：启用页面背景时根视图透明并隐藏滚动容器背景，关闭时恢复 Coda-09 原背景；五个主页面统一应用该 modifier，全局流体层保持在根级稳定挂载 | `Sources/Coda/Features/Shared/Coda02PageBackgroundStyle.swift`、`Home/AggregateHomeView.swift`、`Explore/Coda02ExploreView.swift`、`Pages/SearchView.swift`、`Pages/LibraryView.swift`、`Pages/Coda02LocalAccountView.swift` | 合并时不要把页面级 `.background` 与根级流体背景同时设为不透明；保留 `CUSTOM: coda02-port` |
+| 页面流体动效切页闪现/消失 | 页面根视图仍绘制不透明背景，覆盖全局流体层；嵌套页面的默认底色也会盖住自定义流体背景 | `Coda02PageBackgroundStyle` 始终将页面根视图设为透明并隐藏滚动容器背景；无自定义背景时由窗口层绘制原有纯色回退，启用流体背景时由窗口层或页面自定义背景露出；五个主页面统一应用该 modifier | `Sources/Coda/Features/Shared/Coda02PageBackgroundStyle.swift`、`Home/AggregateHomeView.swift`、`Explore/Coda02ExploreView.swift`、`Pages/SearchView.swift`、`Pages/LibraryView.swift`、`Pages/Coda02LocalAccountView.swift` | 合并时不要把页面级 `.background` 与根级流体背景同时设为不透明；保留 `CUSTOM: coda02-port` |
 | 推荐页样式未迁移 | Coda-09 使用横向单行卡片，缺少 Coda-02 的平台分组与流体卡片容器 | `AggregateFeaturedRow` 按 `browsingProviders` 分组，平台内使用自适应网格；每组使用 `MusicAccountCardBackground(.flowing)`，加载中保留骨架；数据模型与点击/播放逻辑仍走 Coda-09 `AggregateFeature` | `Sources/Coda/Features/Home/AggregateHomeView.swift` | 若上游已改动 `AggregateFeature` 或 `AggregateFeaturedRow`，只合并视图层，不改数据加载 |
 | 音乐库样式未迁移 | Coda-09 缺少 Coda-02 横屏收藏专辑轮播与页面背景接入 | 新增独立 `Coda02LibraryLandscapeView`，按收藏专辑做 3D 轮播、拖拽、指示器和辅助功能切换；`LibraryView` 根据手机横屏或 iPad 横向切换，并将流体调色传给页面背景 | `Sources/Coda/Features/Pages/Coda02LibraryLandscapeView.swift`、`Pages/LibraryView.swift`、`Shared/ProfileDetailLayout.swift` | 保留 `AggregateCollections` 数据源；不要复制 Coda-02 的旧平台 API |
 | 搜索前后界面重复/分类缺失 | 分类 Picker 被放在“有搜索词”分支，搜索历史与结果分支关系不清晰 | 将作用域胶囊和分类胶囊移到查询分支之外，始终显示；只有查询为空时显示历史，查询非空时只显示对应结果；分类选择写入 `SearchViewModel.tab`，结果视图按 tab 分页加载 | `Sources/Coda/Features/Pages/SearchView.swift` | 合并时保持 `SearchViewModel` 和 `SearchSession` 的现有接口，避免把历史与结果并列渲染 |

@@ -2,16 +2,15 @@
 import SwiftUI
 
 struct Coda02PageBackgroundStyle: ViewModifier {
-    @AppStorage(Theme.pageBackgroundEnabledKey) private var pageBackgroundEnabled = false
-    @Environment(\.colorScheme) private var colorScheme
-
     func body(content: Content) -> some View {
         content
-            .background(pageBackgroundEnabled ? Color.clear : Theme.LikedMusic.background(colorScheme))
+            // MainWindow supplies the solid fallback; page-level fills would
+            // cover its flowing background and any custom animated page art.
+            .background(Color.clear)
             #if os(iOS)
-            .scrollContentBackground(pageBackgroundEnabled ? .hidden : .automatic)
+            .scrollContentBackground(.hidden)
             #elseif os(macOS)
-            .scrollContentBackground(pageBackgroundEnabled ? .hidden : .automatic)
+            .scrollContentBackground(.hidden)
             #endif
     }
 }

@@ -40,7 +40,7 @@ struct Coda02ExploreView: View {
                 if platforms.isEmpty {
                     EmptyStateView(icon: "safari", title: "没有可探索的平台",
                                    subtitle: "启用平台后，这里会按平台展示推荐歌单和排行榜")
-                        .frame(minHeight: 280)
+                        .frame(maxWidth: .infinity, minHeight: 280)
                 }
                 PlayerClearanceSpacer()
             }
@@ -57,7 +57,10 @@ struct Coda02ExploreView: View {
     #if os(iOS)
     private var bilibiliSection: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.control) {
-            Text("比站").font(Theme.Typography.sectionTitle)
+            HStack {
+                Text("比站").font(Theme.Typography.sectionTitle)
+                Spacer()
+            }
             HStack(spacing: Theme.Spacing.control) {
                 browseCard("推荐歌单", icon: "sparkles",
                            destination: .bilibiliExploreSearch("推荐歌单"))
@@ -122,8 +125,13 @@ struct Coda02ExploreView: View {
     private func browseCard(_ title: LocalizedStringKey, icon: String, destination: Destination) -> some View {
         NavigationLink(value: destination) {
             VStack(alignment: .leading, spacing: Theme.Spacing.control) {
-                Image(systemName: icon).font(.system(size: 18, weight: .semibold))
-                Text(title).font(Theme.Typography.secondary.weight(.medium)).lineLimit(1)
+                Image(systemName: icon)
+                    .font(.system(size: 18, weight: .semibold))
+                    .foregroundStyle(.white)
+                Text(title)
+                    .font(Theme.Typography.secondary.weight(.medium))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
             }
             .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
             .padding(.horizontal, Theme.Spacing.component)

@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {createRequire} from 'node:module'
+import test from 'node:test'
+
+const require = createRequire(import.meta.url)
+const plugin = require('../Plugins/bilibili/index.js')
+
+function response(payload, url = 'https://api.bilibili.com/') {
+  return {ok: true, status: 200, url, json: async () => payload}
+}
+
+function makeSource() {
+  let source
+  const imageKey = 'a'.repeat(32)
+  const subKey = 'b'.repeat(32)
+  const coda = {
+    sources: {
+      register(value) { source = value },
+      error(code, message) { return Object.assign(new Error(message), {code}) },
+    },
+    crypto: {
+      md5(value) { return createHash('md5').update(value).digest('hex') },
+    },
+    net: {
+      async fetch(rawURL) {
+        const url = new URL(rawURL)
+        if (url.pathname === '/x/web-interface/nav') {
+          return response({code: 0, data: {wbi_img: {
+            img_url: `https://i/${imageKey}.png`,
+            sub_url: `https://i/${subKey}.png`,
+          }}}, url.href)
+        }
+        if (url.pathname === '/x/web-interface/wbi/search/type') {
+          if (url.searchParams.get('search_type') === 'bili_user') {
+            return response({code: 0, data: {
+              numResults: 1,
+              result: [{mid: 7, uname: '测试 UP', upic: '//i/avatar.jpg', sign: '简介', videos: 12}],
+            }}, url.href)
+          }
+          return response({code: 0, data: {
+            numResults: 2,
+            result: [
+              {bvid: 'BV1234567890', aid: 1, title: '多分P视频', author: 'UP', videos: 2},
+              {bvid: 'BVabcdefghij', aid: 2, title: '单P视频', author: 'UP', videos: 1, cid: 201},
+            ],
+          }}, url.href)
+        }
+        if (url.pathname === '/x/web-interface/view') {
+          return response({code: 0, data: {
+            bvid: url.searchParams.get('bvid'),
+            aid: 1,
+            title: '多分P视频',
+            owner: {name: 'UP'},
+            pic: 'https://i/cover.jpg',
+            pages: [
+              {cid: 101, page: 1, part: '第一段', duration: 60},
+              {cid: 102, page: 2, part: '第二段', duration: 90},
+            ],
+          }}, url.href)
+        }
+        if (url.pathname === '/x/space/acc/info') {
+          return response({code: 0, data: {name: '测试 UP', face: '//i/avatar.jpg', sign: '简介'}}, url.href)
+        }
+        if (url.pathname === '/x/space/arc/search') {
+          return response({code: 0, data: {list: {vlist: [
+            {bvid: 'BV1234567890', aid: 1, title: '多分P视频', author: '测试 UP'},
+          ]}}}, url.href)
+        }
+        if (url.hostname === 'www.bilibili.com') return response({}, url.href)
+        throw new Error(`Unexpected request: ${url.href}`)
+      },
+    },
+  }
+  plugin.activate(coda)
+  return source
+}
+
+test('video search expands multipart videos into consecutive searchable tracks', async () => {
+  const source = makeSource()
+  const search = source.capabilities['search@1'].searchSongs
+
+  const first = await search('测试', 1, 0)
+  const second = await search('测试', 1, 1)
+  const third = await search('测试', 1, 2)
+
+  assert.equal(first.items[0].data.page, 1)
+  assert.equal(second.items[0].data.page, 2)
+  assert.equal(second.items[0].data.cid, 102)
+  assert.equal(third.items[0].data.bvid, 'BVabcdefghij')
+})
+
+test('creator search is exposed through the artist category', async () => {
+  const source = makeSource()
+  const search = source.capabilities['search@1'].searchArtists
+  const result = await search('测试', 20, 0)
+
+  assert.equal(result.items.length, 1)
+  assert.equal(result.items[0].id, '7')
+  assert.equal(result.items[0].name, '测试 UP')
+  assert.equal(result.items[0].coverUrl, 'https://i/avatar.jpg')
+})
+
+test('creator detail includes every part of its listed videos', async () => {
+  const source = makeSource()
+  const detail = await source.capabilities['catalog@1'].getArtistDetail({id: '7', name: '测试 UP'})
+
+  assert.equal(detail.artist.name, '测试 UP')
+  assert.deepEqual(detail.songs.map((song) => song.data.cid), [101, 102])
+})

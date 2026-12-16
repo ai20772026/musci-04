@@ -320,10 +320,11 @@ final class SearchSession: ObservableObject {
         if provider.rawValue == "bilibili" {
             if let model = platforms[provider] { return model }
             let model = SearchViewModel(query: query, supports: { feature in
-                feature == .searchSongs
+                feature == .searchSongs || feature == .searchArtists
             }, search: { keyword, type, limit, offset in
                 try await AggregateSearch.request(provider, keyword, type, limit, offset)
             })
+            model.tab = .songs
             platforms[provider] = model
             return model
         }
@@ -434,7 +435,8 @@ struct SearchView: View {
         HStack(spacing: Theme.Spacing.small) {
             Image(systemName: "magnifyingglass")
                 .foregroundStyle(.secondary)
-            TextField("搜索歌曲、歌手、专辑、歌单", text: $searchText)
+            TextField(isBilibiliScope ? "搜索视频、UP 主" : "搜索歌曲、歌手、专辑、歌单",
+                      text: $searchText)
                 .textFieldStyle(.plain)
                 .focused($searchFocused)
                 #if os(iOS)
@@ -443,7 +445,7 @@ struct SearchView: View {
                 #endif
                 .autocorrectionDisabled()
                 .onSubmit { searchFocused = false }
-                .accessibilityLabel("搜索歌曲、歌手、专辑、歌单")
+                .accessibilityLabel(isBilibiliScope ? "搜索视频、UP 主" : "搜索歌曲、歌手、专辑、歌单")
             if !searchText.isEmpty {
                 Button {
                     searchText = ""
@@ -508,9 +510,12 @@ struct SearchView: View {
                 if !searchablePlatforms.isEmpty {
                     scopePicker
                 }
-                SearchTabPicker(model: model, selectedColor: searchAccentColor,
-                                tabs: SearchViewModel.Tab.allCases,
-                                allowsUnsupported: isBilibiliScope)
+                if isBilibiliScope {
+                    BilibiliSearchTabPicker(model: model, selectedColor: searchAccentColor)
+                } else {
+                    SearchTabPicker(model: model, selectedColor: searchAccentColor,
+                                    tabs: SearchViewModel.Tab.allCases)
+                }
                 if MusicProviderContext.shared.current.supports(.searchSuggestions) {
                     keywordChips
                         .accessibilityElement(children: .contain)
@@ -666,14 +671,11 @@ private struct SearchTabPicker: View {
     @ObservedObject var model: SearchViewModel
     let selectedColor: Color
     let tabs: [SearchViewModel.Tab]
-    var allowsUnsupported = false
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Theme.Spacing.small) {
-                ForEach(tabs.filter {
-                    allowsUnsupported || SearchViewModel.supports($0, provider: MusicProviderContext.shared.current)
-                }) { tab in
+                ForEach(tabs.filter { SearchViewModel.supports($0, provider: MusicProviderContext.shared.current) }) { tab in
                     SearchOptionChip(title: tab.rawValue, selected: model.tab == tab,
                                      color: selectedColor) {
                         model.tab = tab
@@ -683,6 +685,35 @@ private struct SearchTabPicker: View {
             .padding(.horizontal, Theme.Layout.contentInset)
         }
         .accessibilityIdentifier("searchResultCategoryPicker")
+        .aboveHorizontalScroller()
+    }
+}
+
+private enum BilibiliSearchCategory: String, CaseIterable, Identifiable {
+    case videos = "视频"
+    case creators = "UP 主"
+
+    var id: String { rawValue }
+    var tab: SearchViewModel.Tab { self == .videos ? .songs : .artists }
+}
+
+private struct BilibiliSearchTabPicker: View {
+    @ObservedObject var model: SearchViewModel
+    let selectedColor: Color
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: Theme.Spacing.small) {
+                ForEach(BilibiliSearchCategory.allCases) { category in
+                    SearchOptionChip(title: category.rawValue, selected: model.tab == category.tab,
+                                     color: selectedColor) {
+                        model.tab = category.tab
+                    }
+                }
+            }
+            .padding(.horizontal, Theme.Layout.contentInset)
+        }
+        .accessibilityIdentifier("bilibiliSearchCategoryPicker")
         .aboveHorizontalScroller()
     }
 }

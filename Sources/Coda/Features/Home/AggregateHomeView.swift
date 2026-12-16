@@ -104,10 +104,13 @@ private struct AggregateFeaturedRow: View, Equatable {
                             .padding(.horizontal, Theme.Spacing.component)
                         Group {
                             if providerFeatures.isEmpty {
-                                SkeletonView(cornerRadius: Theme.Radius.cover)
-                                    .frame(height: FeaturedCard.height)
-                                    .accessibilityElement(children: .ignore)
-                                    .accessibilityLabel("正在加载推荐卡片")
+                                VStack(spacing: Theme.Spacing.small) {
+                                    ForEach(0..<4, id: \.self) { _ in
+                                        SkeletonView(cornerRadius: Theme.Radius.standard)
+                                            .frame(height: 44)
+                                    }
+                                }
+                                .accessibilityLabel("正在加载推荐")
                             } else {
                                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
                                           spacing: Theme.Spacing.small) {
