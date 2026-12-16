@@ -105,8 +105,8 @@ private struct AggregateFeaturedRow: View {
                     AggregateProviderFeatureCard(home: group.home, features: group.features)
                 }
             }
-            .padding(.horizontal, phoneLayout.contentInset)
         }
+        .padding(.horizontal, phoneLayout.contentInset)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("aggregateFeaturedRow")
     }
@@ -300,11 +300,6 @@ private struct AggregateProviderFeatureCard: View {
         return result
     }
 
-    private var isLoading: Bool {
-        home.isLoadingDaily || home.discovery.isLoading
-            || (provider.homeModules.contains(.scenes) && home.isLoadingScenes)
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.control) {
             HStack {
@@ -313,7 +308,7 @@ private struct AggregateProviderFeatureCard: View {
                     .lineLimit(1)
                 Spacer(minLength: 0)
             }
-            if options.isEmpty, isLoading {
+            if options.isEmpty {
                 VStack(spacing: Theme.Spacing.small) {
                     ForEach(0..<4, id: \.self) { _ in
                         SkeletonView(cornerRadius: Theme.Radius.standard)
@@ -321,11 +316,6 @@ private struct AggregateProviderFeatureCard: View {
                     }
                 }
                 .accessibilityLabel("正在加载推荐")
-            } else if options.isEmpty {
-                Text("暂无推荐内容")
-                    .font(Theme.Typography.secondary)
-                    .foregroundStyle(.white.opacity(0.75))
-                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
             } else {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
                           spacing: Theme.Spacing.small) {

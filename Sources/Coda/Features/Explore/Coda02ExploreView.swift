@@ -2,6 +2,13 @@
 import SwiftUI
 
 struct Coda02ExploreView: View {
+    private struct BrowseOption: Identifiable {
+        let id: String
+        let title: LocalizedStringKey
+        let icon: String
+        let destination: Destination
+    }
+
     @ObservedObject private var aggregate = AggregateMode.shared
     private var phoneLayout = PhonePageLayout()
 
@@ -47,7 +54,7 @@ struct Coda02ExploreView: View {
 
     private func providerSection(_ provider: MusicProvider) -> some View {
         let playlistSlots = provider.homeDiscoverySlots.filter {
-            !provider.showsSongRows($0)
+            !provider.showsSongRows($0) && $0 != .radios
         }
         let recommendationTitle: LocalizedStringKey
         let recommendationDestination: Destination
@@ -64,50 +71,35 @@ struct Coda02ExploreView: View {
                 Text(provider.name).font(Theme.Typography.sectionTitle).lineLimit(1)
                 Spacer()
             }
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
-                      spacing: Theme.Spacing.control) {
-                if !playlistSlots.isEmpty {
-                    browseCard(recommendationTitle, icon: "sparkles",
-                               destination: recommendationDestination)
-                    ForEach(Array(playlistSlots.dropFirst()), id: \.rawValue) { slot in
-                        browseCard(LocalizedStringKey(provider.homeTitle(for: slot)),
-                                   icon: "square.grid.2x2",
-                                   destination: .aggregate(.discovery(provider, slot)))
-                    }
-                } else if provider.supports(.recommendedPlaylists) {
-                    browseCard("推荐歌单", icon: "sparkles",
-                               destination: .providerPlaylistCategory(provider, "推荐歌单", .recommended))
-                }
-                if provider.rawValue == "bilibili" {
-                    if let platform = provider.platform as? any PlatformExplore {
-                        ForEach(platform.exploreShelves.filter { $0.tier != .recommended },
-                                id: \.feed.id) { shelf in
-                            let icon = shelf.tier == .popular ? "flame.fill"
-                                : shelf.tier == .curated ? "chart.bar.fill" : "square.grid.2x2"
-                            browseCard(LocalizedStringKey(shelf.title), icon: icon,
-                                       destination: .providerPlaylistCategory(provider, shelf.title, shelf.feed))
-                        }
-                    }
-                    browseCard("其他歌单", icon: "music.note.list", destination: .bilibili)
-                } else {
-                    browseCard("其他歌单", icon: "music.note.list",
-                               destination: .providerPlaylistCategories(provider))
-                }
-                if provider.supports(.toplists) {
+            HStack(spacing: Theme.Spacing.control) {
+                browseCard(recommendationTitle, icon: "sparkles",
+                           destination: recommendationDestination)
+                browseCard("其他歌单", icon: "music.note.list",
+                           destination: .providerPlaylistCategories(provider))
+                if provider.rawValue == "bilibili",
+                   let ranking = (provider.platform as? any PlatformExplore)?.exploreShelves
+                    .first(where: { $0.feed.id == "music-ranking" }) {
+                    browseCard(LocalizedStringKey(ranking.title), icon: "chart.bar",
+                               destination: .providerPlaylistCategory(provider, ranking.title, ranking.feed))
+                } else if provider.supports(.toplists) {
                     browseCard("排行榜", icon: "chart.bar",
                                destination: .providerToplists(provider))
-                }
-                if provider.supports(.radarPlaylists), aggregate.userID(of: provider) != nil {
-                    browseCard("雷达歌单", icon: "dot.radiowaves.left.and.right",
-                               destination: .aggregate(.radars(provider)))
-                }
-                if provider == .kugou {
-                    browseCard("热藏", icon: "flame",
-                               destination: .exploreCategory("热藏"))
-                }
-                if provider.supports(.topArtists) {
+                } else if provider.supports(.topArtists) {
                     browseCard("推荐歌手", icon: "person.2",
                                destination: .providerRecommendedArtists(provider))
+                }
+            }
+
+            let extraOptions = supplementalOptions(
+                provider, playlistSlots: playlistSlots,
+                includesRecommendedArtists: !provider.supports(.toplists) && provider.supports(.topArtists)
+            )
+            if !extraOptions.isEmpty {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3),
+                          spacing: Theme.Spacing.control) {
+                    ForEach(extraOptions) { option in
+                        browseCard(option.title, icon: option.icon, destination: option.destination)
+                    }
                 }
             }
         }
@@ -121,6 +113,31 @@ struct Coda02ExploreView: View {
         .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Theme.Radius.large).strokeBorder(.white.opacity(0.24), lineWidth: 0.5))
         .accessibilityIdentifier("explore-provider-\(provider.rawValue)")
+    }
+
+    private func supplementalOptions(_ provider: MusicProvider,
+                                     playlistSlots: [HomeDiscoverySlot],
+                                     includesRecommendedArtists: Bool) -> [BrowseOption] {
+        var options = playlistSlots.dropFirst().map { slot in
+            BrowseOption(id: "discovery:\(slot.rawValue)",
+                         title: LocalizedStringKey(provider.homeTitle(for: slot)),
+                         icon: "square.grid.2x2",
+                         destination: .aggregate(.discovery(provider, slot)))
+        }
+        if provider.supports(.radarPlaylists), aggregate.userID(of: provider) != nil {
+            options.append(BrowseOption(id: "radars", title: "雷达歌单",
+                                        icon: "dot.radiowaves.left.and.right",
+                                        destination: .aggregate(.radars(provider))))
+        }
+        if provider == .kugou {
+            options.append(BrowseOption(id: "most-collected", title: "热藏",
+                                        icon: "flame", destination: .exploreCategory("热藏")))
+        }
+        if provider.supports(.topArtists), !includesRecommendedArtists {
+            options.append(BrowseOption(id: "artists", title: "推荐歌手", icon: "person.2",
+                                        destination: .providerRecommendedArtists(provider)))
+        }
+        return options
     }
 
     private func browseCard(_ title: LocalizedStringKey, icon: String, destination: Destination) -> some View {

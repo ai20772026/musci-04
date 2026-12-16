@@ -13,7 +13,7 @@
 | 清单项目 | Coda-09 改动位置 | 移植逻辑 |
 |---|---|---|
 | 推荐页 | `Sources/Coda/Features/Home/HomeView.swift`、`Sources/Coda/Features/Home/AggregateHomeView.swift` | 按 Coda-02 卡片样式展示每日歌曲、连续推荐及歌曲类发现入口；不展示歌单、榜单或视频 feed 卡片，Bilibili 等纯歌单/feed 平台不出现在推荐页 |
-| 探索页 | `Sources/Coda/Features/Explore/Coda02ExploreView.swift` | 按平台、比站和插件展示推荐、全部歌单类首页 feed、其他歌单、排行榜、雷达歌单及平台支持时的推荐歌手；“其他歌单”分类列表采用 Coda-02 行样式，列表项按所属平台 feed 打开；比站只使用真实插件 feed，不显示关键词搜索栏 |
+| 探索页 | `Sources/Coda/Features/Explore/Coda02ExploreView.swift` | 按 Coda-02 结构展示平台流体卡片，卡内推荐/其他歌单/排行榜为横排三入口；推荐歌手、额外首页歌单 feed 和雷达等扩展入口沿用同一入口样式排列在后续行；Bilibili 用真实推荐/热门/音乐榜 feed，分类列表采用 Coda-02 行样式，不显示关键词搜索栏 |
 | 平台歌单分类 | `Sources/Coda/Features/Explore/ProviderPlaylistCategoriesView.swift`、`Sources/Coda/Features/Navigation.swift` | 新增平台推荐歌单及分类入口；分类列表沿用 Coda-09 平台探索目录 |
 | 搜索页 | `Sources/Coda/Features/Pages/SearchView.swift`、`Sources/Coda/Features/Coda02SearchHistory.swift` | 搜索前后始终展示聚合/单平台作用域与分类胶囊；仅在未输入时展示搜索历史，提交后只显示对应结果 |
 | 音乐库页及横屏模式 | `Sources/Coda/Features/Pages/LibraryView.swift`、`Sources/Coda/Features/Pages/Coda02LibraryLandscapeView.swift`、`Sources/Coda/Features/Shared/ProfileDetailLayout.swift` | 移植收藏专辑 3D 横屏轮播、拖拽/辅助技术切换、指示器、流体背景和手机/ iPad 横屏切换 |
