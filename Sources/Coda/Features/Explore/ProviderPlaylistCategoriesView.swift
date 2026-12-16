@@ -12,10 +12,14 @@ struct ProviderPlaylistCategoriesView: View {
     }
 
     private var homePlaylistSlots: [HomeDiscoverySlot] {
-        provider.homeDiscoverySlots.filter {
+        let slots = provider.homeDiscoverySlots.filter {
             !provider.showsSongRows($0) && $0 != .radios
                 && (aggregate.userID(of: provider) != nil || !provider.homeRequiresLogin($0))
-        }.dropFirst().map { $0 }
+        }
+        if provider == .bodian {
+            return slots.filter { !["personalPlaylists", "treasurePlaylists"].contains($0.rawValue) }
+        }
+        return Array(slots.dropFirst())
     }
 
     var body: some View {
@@ -127,7 +131,10 @@ struct ProviderPlaylistCategoryView: View {
                     ErrorStateView(message: error) { Task { await model.loadMore() } }
                 } else if model.hasMore {
                     Color.clear.frame(height: 1)
+                        .id(model.revision)
                         .onAppear { Task { await model.loadMore() } }
+                    Button("加载更多") { Task { await model.loadMore() } }
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 } else if model.items.isEmpty, model.isSettled {
                     EmptyStateView(icon: "music.note.list", title: "暂无歌单")
                         .padding(.vertical, Theme.Spacing.section)

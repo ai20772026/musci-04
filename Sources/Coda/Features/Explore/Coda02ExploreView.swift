@@ -56,9 +56,55 @@ struct Coda02ExploreView: View {
     private func providerSection(_ provider: MusicProvider) -> some View {
         if provider.rawValue == "bilibili" {
             bilibiliSection(provider)
+        } else if provider == .bodian {
+            bodianSection(provider)
         } else {
             standardProviderSection(provider)
         }
+    }
+
+    private func bodianSection(_ provider: MusicProvider) -> some View {
+        let treasureSlot = provider.homeDiscoverySlots.first {
+            $0.rawValue == "treasurePlaylists" || provider.homeTitle(for: $0).contains("宝藏歌单库")
+        }
+        let treasureShelf = (provider.platform as? any PlatformExplore)?.exploreShelves.first {
+            $0.title.contains("宝藏歌单库")
+        }
+        let treasureDestination: Destination
+        if let treasureShelf {
+            treasureDestination = .providerPlaylistCategory(provider, treasureShelf.title, treasureShelf.feed)
+        } else if let treasureSlot {
+            treasureDestination = .aggregate(.discovery(provider, treasureSlot))
+        } else {
+            treasureDestination = .providerPlaylistCategories(provider)
+        }
+
+        return VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+            HStack {
+                Text(provider.name).font(Theme.Typography.sectionTitle).lineLimit(1)
+                Spacer()
+            }
+            HStack(spacing: Theme.Spacing.control) {
+                browseCard("宝藏歌单库", icon: "sparkles", destination: treasureDestination)
+                browseCard("其他歌单", icon: "music.note.list",
+                           destination: .providerPlaylistCategories(provider))
+                browseCard("排行榜", icon: "chart.bar",
+                           destination: .providerToplists(provider))
+            }
+        }
+        .padding(Theme.Spacing.component)
+        .foregroundStyle(.white)
+        .background {
+            GeometryReader { proxy in
+                MusicAccountCardBackground(style: .flowing(provider), size: proxy.size)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous)
+                .strokeBorder(.white.opacity(0.24), lineWidth: 0.5)
+        }
+        .accessibilityIdentifier("explore-provider-\(provider.rawValue)")
     }
 
     private func bilibiliSection(_ provider: MusicProvider) -> some View {

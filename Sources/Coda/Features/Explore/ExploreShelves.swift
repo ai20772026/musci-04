@@ -145,7 +145,10 @@ struct ExploreCategoryView: View {
                     ErrorStateView(message: error) { Task { await model.loadMore() } }
                 } else if model.hasMore {
                     Color.clear.frame(height: 1)
+                        .id(model.revision)
                         .onAppear { Task { await model.loadMore() } }
+                    Button("加载更多") { Task { await model.loadMore() } }
+                        .frame(maxWidth: .infinity, minHeight: 44)
                 } else if model.items.isEmpty, model.isSettled {
                     EmptyStateView(icon: "music.note.list", title: "暂无歌单")
                         .padding(.vertical, Theme.Spacing.section)

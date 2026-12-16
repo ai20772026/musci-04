@@ -29,6 +29,7 @@ final class AggregateProviderHome: ObservableObject, Identifiable {
     @Published private(set) var scenes: [QishuiListeningScene] = []
     /// Until the first answer, successful or not. The last known modes show meanwhile.
     @Published private(set) var isLoadingScenes: Bool
+    @Published private(set) var scenesError: String?
     private let scenesGate = PanelRefreshGate()
 
     init(provider: MusicProvider, userID: String) {
@@ -142,17 +143,24 @@ final class AggregateProviderHome: ObservableObject, Identifiable {
             return
         }
         isLoadingScenes = scenes.isEmpty
+        scenesError = nil
         var success = false
         defer {
             if scenesGate.isCurrent(ticket) { isLoadingScenes = false }
             scenesGate.finish(ticket, success: success)
         }
-        guard let fresh = try? await feed.listeningScenes(), scenesGate.accepts(ticket) else { return }
-        if !fresh.isEmpty && fresh != scenes {
-            scenes = fresh
-            QishuiSceneCache.save(fresh, userID: userID)
+        do {
+            let fresh = try await feed.listeningScenes()
+            guard scenesGate.accepts(ticket) else { return }
+            if !fresh.isEmpty, fresh != scenes {
+                scenes = fresh
+                QishuiSceneCache.save(fresh, userID: userID)
+            }
+            success = true
+        } catch {
+            guard scenesGate.accepts(ticket) else { return }
+            scenesError = error.localizedDescription
         }
-        success = !fresh.isEmpty
     }
 
     func replaceDaily(_ rejected: Track, with replacement: Track) {

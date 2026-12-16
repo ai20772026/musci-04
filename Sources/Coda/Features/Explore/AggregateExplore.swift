@@ -201,12 +201,6 @@ final class ExploreCategoryModel: ObservableObject {
 
     static func request(_ source: ExploreCategory.Source, _ cursor: ExploreCursor) async throws -> ExplorePage {
         try await MusicProviderContext.scope(source.provider) {
-            if source.feed == .recommended, source.provider.supports(.recommendedPlaylists) {
-                return ExplorePage(
-                    playlists: try await MusicLibrary.personalizedPlaylists(limit: 50),
-                    next: nil
-                )
-            }
             guard let explore = source.provider.platform as? any PlatformExplore else {
                 throw MusicProviderError.unsupported
             }

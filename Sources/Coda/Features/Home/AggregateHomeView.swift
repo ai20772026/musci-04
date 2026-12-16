@@ -407,7 +407,90 @@ private struct AggregateProviderFeatureCard: View {
             addDiscoveryShortcut("discovery-\(slot.rawValue)", provider.homeTitle(for: slot),
                                  slotName: slot.rawValue)
         }
+        if provider == .bodian {
+            for slot in provider.homeDiscoverySlots {
+                guard let headline = bodianHeadline(for: slot),
+                      home.isSignedIn || !provider.homeRequiresLogin(slot) else { continue }
+                addShortcut("bodian-discovery-\(slot.rawValue)", headline,
+                            .open(bodianDestination(for: slot, headline: headline)))
+            }
+            if home.isSignedIn, provider.supports(.personalizedSuggestions) {
+                let liked = AggregateMode.shared.playlists(of: provider).first(where: \.isLikedSongsList)
+                let destination: Destination
+                if let liked {
+                    destination = .playlist(liked.id)
+                } else {
+                    destination = .aggregate(.liked(provider))
+                }
+                addShortcut("bodian-liked:\(home.id)", "我的喜欢", .open(destination))
+            }
+            if home.isSignedIn, provider.supports(.personalFM) {
+                addShortcut("bodian-ai-dj:\(home.id)", "AI DJ", .fm(provider))
+            }
+            if let radio = provider.homeDiscoverySlots.first(where: { $0.rawValue == "radios" }) {
+                addShortcut("bodian-radio:\(home.id)", "沉浸电台",
+                            .open(.aggregate(.discovery(provider, radio))))
+            }
+            return orderedBodianOptions(result)
+        }
         return result
+    }
+
+    private func bodianHeadline(for slot: HomeDiscoverySlot) -> String? {
+        let value = "\(slot.rawValue) \(provider.homeTitle(for: slot))".lowercased()
+        switch slot.rawValue {
+        case "personalPlaylists": return "私人推荐"
+        case "encounterSongs": return "热歌熟悉"
+        case "similarSongs": return "新鲜探索"
+        case "radios": return "沉浸电台"
+        default: break
+        }
+        if value.contains("潮歌日推") || value.contains("潮趣日推") || value.contains("daily") { return "潮歌日推" }
+        if value.contains("沉浸电台") || value.contains("immersive") || value.contains("radio") { return "沉浸电台" }
+        if value.contains("热歌熟悉") || value.contains("familiar") { return "热歌熟悉" }
+        if value.contains("新鲜探索") || value.contains("fresh") { return "新鲜探索" }
+        if value.contains("我的喜欢") || value.contains("心动收藏") || value.contains("liked") { return "我的喜欢" }
+        if value.contains("私人推荐") || value.contains("心流智能推荐") || value.contains("personal") { return "私人推荐" }
+        return nil
+    }
+
+    private func bodianDestination(for slot: HomeDiscoverySlot, headline: String) -> Destination {
+        if !provider.showsSongRows(slot),
+           let shelf = (provider.platform as? any PlatformExplore)?.exploreShelves.first(where: {
+               $0.feed.id == slot.rawValue || $0.title == headline
+           }) {
+            return .providerPlaylistCategory(provider, headline, shelf.feed)
+        }
+        return .aggregate(.discovery(provider, slot))
+    }
+
+    private func orderedBodianOptions(_ features: [AggregateFeature]) -> [AggregateFeature] {
+        let titles = ["私人推荐", "热歌熟悉", "新鲜探索", "我的喜欢", "潮歌日推", "AI DJ", "沉浸电台"]
+        var firstByTitle: [String: AggregateFeature] = [:]
+        for feature in features {
+            let title: String?
+            switch feature.action {
+            case .fm:
+                title = "AI DJ"
+            case .open(.aggregate(.daily)):
+                title = "潮歌日推"
+            case .open(.aggregate(.liked)):
+                title = "我的喜欢"
+            case .open(.playlist):
+                title = feature.headline == "我的喜欢" ? "我的喜欢" : nil
+            case .open(.aggregate(.discovery(_, let slot))):
+                title = bodianHeadline(for: slot)
+            default:
+                title = titles.contains(feature.headline) ? feature.headline : nil
+            }
+            guard let title, firstByTitle[title] == nil else { continue }
+            firstByTitle[title] = AggregateFeature(
+                id: feature.id, provider: feature.provider, headline: title,
+                caption: feature.caption, detail: feature.detail,
+                action: feature.action, tracks: feature.tracks
+            )
+        }
+        return titles.compactMap { firstByTitle[$0] }
     }
 
     var body: some View {
@@ -554,7 +637,14 @@ struct AggregatePageView: View {
                     Text(page.title).font(Theme.Typography.detailTitle).lineLimit(1)
                 }
                 .padding(.horizontal, Theme.Layout.contentInset)
-                QishuiScenesModule(scenes: home?.scenes ?? [], isLoading: home?.isLoadingScenes ?? true)
+                if let error = home?.scenesError, home?.scenes.isEmpty != false {
+                    ErrorStateView(message: error) {
+                        Task { await home?.load(force: true) }
+                    }
+                    .padding(.horizontal, Theme.Layout.contentInset)
+                } else {
+                    QishuiScenesModule(scenes: home?.scenes ?? [], isLoading: home?.isLoadingScenes ?? true)
+                }
                 PlayerClearanceSpacer()
             }
             .padding(.top, Theme.Layout.contentInset)
