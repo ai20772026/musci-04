@@ -16,13 +16,13 @@ extension MusicProvider {
     /// Four related tones from the platform's icon, for its generated mix covers.
     var palette: [Color] {
         if rawValue == "bilibili" { return BilibiliPlatformStyle.palette }
-        descriptor.palette.map { value in
+        return descriptor.palette.map { value in
             Color(red: Double(value >> 16 & 0xFF) / 255, green: Double(value >> 8 & 0xFF) / 255, blue: Double(value & 0xFF) / 255)
         }
     }
 
     var flowingPaletteKey: String {
         if rawValue == "bilibili" { return BilibiliPlatformStyle.paletteKey }
-        "provider-\(rawValue)-\(descriptor.palette.map { String($0, radix: 16) }.joined(separator: "-"))"
+        return "provider-\(rawValue)-\(descriptor.palette.map { String($0, radix: 16) }.joined(separator: "-"))"
     }
 }
