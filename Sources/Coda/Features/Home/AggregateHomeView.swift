@@ -239,6 +239,7 @@ private struct AggregateProviderFeatureCard: View {
 
     private var provider: MusicProvider { home.provider }
 
+    // CUSTOM: coda02-port
     private var options: [AggregateFeature] {
         var result = features
         if provider == .qishui {
@@ -276,18 +277,32 @@ private struct AggregateProviderFeatureCard: View {
         }
         switch provider {
         case .netease:
-            addShortcut("fm:\(home.id)", String(localized: "漫游"), .fm(provider))
-            addShortcut("heartbeat", String(localized: "心动"), .heartbeat)
-            addShortcut("similar:\(home.id)", String(localized: "相似歌曲"),
-                        .open(.aggregate(.liked(provider))), caption: String(localized: "根据喜爱的歌曲推荐"))
-            addShortcut("similar-artists", String(localized: "相似艺人"), .similarArtists,
-                        caption: String(localized: "基于当前播放"))
+            if provider.supports(.personalFM) {
+                addShortcut("fm:\(home.id)", String(localized: "漫游"), .fm(provider))
+            }
+            if provider.supports(.intelligenceList) {
+                addShortcut("heartbeat", String(localized: "心动"), .heartbeat)
+            }
+            if provider.supports(.personalizedSuggestions) {
+                addShortcut("similar:\(home.id)", String(localized: "相似歌曲"),
+                            .open(.aggregate(.liked(provider))), caption: String(localized: "根据喜爱的歌曲推荐"))
+            }
+            if provider.supports(.similarArtists) {
+                addShortcut("similar-artists", String(localized: "相似艺人"), .similarArtists,
+                            caption: String(localized: "基于当前播放"))
+            }
         case .qq:
-            addShortcut("fm:\(home.id)", String(localized: "猜你喜欢"), .qqScene)
+            if provider.homeContinuousMix == .guessYouLike {
+                addShortcut("fm:\(home.id)", String(localized: "猜你喜欢"), .qqScene)
+            }
         case .kugou:
-            addShortcut("fm:\(home.id)", String(localized: "私人漫游"), .fm(provider))
+            if provider.homeContinuousMix == .personalFM {
+                addShortcut("fm:\(home.id)", String(localized: "私人漫游"), .fm(provider))
+            }
         case .bodian:
-            addShortcut("fm:\(home.id)", String(localized: "AI DJ"), .fm(provider))
+            if provider.homeContinuousMix == .personalFM {
+                addShortcut("fm:\(home.id)", String(localized: "AI DJ"), .fm(provider))
+            }
         case .qishui:
             break
         default:
