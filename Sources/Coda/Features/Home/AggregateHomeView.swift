@@ -3,42 +3,40 @@ import SwiftUI
 /// Recommendations of every enabled platform on one page.
 struct AggregateHomeView: View {
     private var phoneLayout = PhonePageLayout()
+    @Environment(\.openDestination) private var openDestination
     @ObservedObject private var mode = AggregateMode.shared
     @StateObject private var model = AggregateHomeModel.shared
-    @ObservedObject private var accounts = MusicAccountManager.shared
+
+    private var providers: [MusicProvider] {
+        AppPlatformRegistry.musicProviders(intersecting: mode.browsingProviders)
+    }
 
     private var providerKey: String {
-        mode.browsingProviders.map { "\($0.rawValue):\(mode.userID(of: $0) ?? "")" }.joined(separator: "|")
+        providers.map { "\($0.rawValue):\(mode.userID(of: $0) ?? "")" }.joined(separator: "|")
     }
 
     /// The liked library arrives after the page; similar songs wait for it.
     private var likedKey: String {
-        mode.browsingProviders.map { "\($0.rawValue):\(mode.likedIDs(of: $0).isEmpty)" }.joined(separator: "|")
+        providers.map { "\($0.rawValue):\(mode.likedIDs(of: $0).isEmpty)" }.joined(separator: "|")
     }
 
     var body: some View {
-        let slots = model.featureSlots
-        let featured = Set(slots.compactMap { $0.feature?.playlistID })
+        let features = model.featureCards
         ScenePreservingScrollView {
             // The title stays outside the lazy stack: once unloaded it could no
             // longer report that it has scrolled away.
             VStack(alignment: .leading, spacing: HomeLayout.sectionSpacing) {
                 AppTabRootTitleHeader(pageGapBelow: HomeLayout.sectionSpacing + 8)
-                PageSectionStack(spacing: HomeLayout.sectionSpacing) {
-                    if mode.browsingProviders.isEmpty {
+                LazyVStack(alignment: .leading, spacing: HomeLayout.sectionSpacing) {
+                    if providers.isEmpty {
+                        #if os(iOS)
+                        AggregateFeaturedRow(features: features, homes: model.homes)
+                        #else
                         emptyPage
+                        #endif
                     } else {
-                        AggregateFeaturedRow(slots: slots, resetKey: providerKey)
-                            .equatable()
-                            .pageSection(kind: "home-featured", estimatedHeight: 380)
+                        AggregateFeaturedRow(features: features, homes: model.homes)
                             .pageHeaderTopPadding(8)
-                        // One flat list, one view per section: platforms that expand into a
-                        // changing number of rows make the lazy stack lose track of its rows.
-                        ForEach(AggregateSection.all(in: model.homes, featured: featured)) { section in
-                            AggregateSectionView(section: section)
-                                .equatable()
-                                .pageSection(kind: section.kind, estimatedHeight: 260)
-                        }
                     }
                     PlayerClearanceSpacer()
                 }
@@ -64,77 +62,44 @@ struct AggregateHomeView: View {
     }
 
     private var emptyPage: some View {
-        Text("无内容")
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, minHeight: 360)
+        VStack(spacing: Theme.Spacing.component) {
+            EmptyStateView(icon: "square.stack.3d.up.slash", title: "还没有启用的平台",
+                           subtitle: "在账号管理中启用平台后，这里会展示它的推荐；未登录的平台以游客身份浏览")
+            #if os(macOS)
+            Button("前往账号管理") { openDestination(.sidebar(.settings)) }
+                .buttonStyle(.borderedProminent)
+                .tint(Theme.accent)
+            #endif
+        }
+        .frame(maxWidth: .infinity, minHeight: 360)
     }
 }
 
 /// 「专属精选推荐」: one row of tall cards across all platforms.
-private struct AggregateFeaturedRow: View, Equatable {
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.slots == rhs.slots && lhs.resetKey == rhs.resetKey
+private struct AggregateFeaturedRow: View {
+    private struct ProviderFeatures: Identifiable {
+        let home: AggregateProviderHome
+        let features: [AggregateFeature]
+        var id: String { home.id }
     }
 
-    private let slots: [AggregateFeatureSlot]
-    private let resetKey: String
+    private let groups: [ProviderFeatures]
     private var phoneLayout = PhonePageLayout()
 
-    /// Before the first platform's page exists, the row is all placeholders.
-    init(slots: [AggregateFeatureSlot], resetKey: String) {
-        self.slots = slots.isEmpty ? (0..<5).map { .placeholder(id: "initial\($0)") } : slots
-        self.resetKey = resetKey
+    init(features: [AggregateFeature], homes: [AggregateProviderHome]) {
+        groups = homes.map { home in
+            ProviderFeatures(home: home, features: features.filter { $0.provider == home.provider })
+        }
     }
 
     var body: some View {
-        let features = slots.compactMap(\.feature)
-        let providers = AggregateMode.shared.browsingProviders
-        return VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+        VStack(alignment: .leading, spacing: Theme.Spacing.control) {
             Text("专属精选推荐")
                 .font(Theme.Typography.sectionTitle.bold())
                 .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, phoneLayout.contentInset)
             VStack(spacing: Theme.Spacing.control) {
-                ForEach(providers) { provider in
-                    let providerFeatures = features.filter { $0.provider == provider }
-                    VStack(alignment: .leading, spacing: Theme.Spacing.control) {
-                        Text(provider.name)
-                            .font(Theme.Typography.cardTitle)
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, Theme.Spacing.component)
-                        Group {
-                            if providerFeatures.isEmpty {
-                                VStack(spacing: Theme.Spacing.small) {
-                                    ForEach(0..<4, id: \.self) { _ in
-                                        SkeletonView(cornerRadius: Theme.Radius.standard)
-                                            .frame(height: 44)
-                                    }
-                                }
-                                .accessibilityLabel("正在加载推荐")
-                            } else {
-                                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
-                                          spacing: Theme.Spacing.small) {
-                                    ForEach(providerFeatures) { feature in
-                                        Coda02AggregateFeatureOption(feature: feature)
-                                    }
-                                }
-                            }
-                        }
-                        .padding(.horizontal, Theme.Spacing.component)
-                    }
-                    .padding(.vertical, Theme.Spacing.component)
-                    .foregroundStyle(.white)
-                    .background {
-                        GeometryReader { proxy in
-                            MusicAccountCardBackground(style: .flowing(provider), size: proxy.size)
-                        }
-                    }
-                    .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous)
-                            .strokeBorder(.white.opacity(0.28), lineWidth: 0.5)
-                    }
-                    .accessibilityIdentifier("aggregate-feature-provider-\(provider.rawValue)")
+                ForEach(groups) { group in
+                    AggregateProviderFeatureCard(home: group.home, features: group.features)
                 }
                 // CUSTOM: coda02-port
                 #if os(iOS)
@@ -223,7 +188,7 @@ private struct Coda02AggregateFeatureOption: View {
     private let player = PlayerService.shared
 
     var body: some View {
-        Button(action: perform) {
+        Button(action: open) {
             VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
                 Image(systemName: icon)
                     .font(.system(size: 16, weight: .semibold))
@@ -245,6 +210,11 @@ private struct Coda02AggregateFeatureOption: View {
             .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.standard))
         }
         .buttonStyle(.plain)
+        .contextMenu {
+            if canPlay {
+                Button("播放", systemImage: "play.fill", action: play)
+            }
+        }
         .accessibilityLabel("\(feature.provider.name)，\(feature.headline)")
     }
 
@@ -252,105 +222,50 @@ private struct Coda02AggregateFeatureOption: View {
         switch feature.action {
         case .fm: return "waveform"
         case .qqScene: return "sparkles"
-        case .qishuiScene: return "wand.and.stars"
+        case .qishuiScene(_): return "wand.and.stars"
+        case .heartbeat: return "heart"
+        case .similarArtists: return "person.2"
         case .open(.daily): return "sun.max.fill"
         case .open(.radarPlaylist): return "dot.radiowaves.left.and.right"
+        case .open(.aggregate(.radars)): return "dot.radiowaves.left.and.right"
         case .open(.playlist): return "music.note.list"
         default: return "sparkles"
         }
     }
 
-    private func perform() {
+    private var canPlay: Bool {
         switch feature.action {
-        case .open(let destination):
-            if feature.tracks.isEmpty, let id = feature.playlistID {
-                player.play(context: .playlist(id: id, name: feature.headline))
-            } else if !feature.tracks.isEmpty {
-                player.play(tracks: feature.tracks, source: .none)
-            } else {
-                openDestination(destination)
-            }
-        case .fm(let provider):
-            player.startFM(provider: provider)
-        case .qqScene:
-            player.startFM(provider: .qq, qqScene: .guessYouLike)
-        case .qishuiScene:
-            player.playQishuiScene(.defaultRecommendation)
+        case .fm, .qqScene, .qishuiScene(_), .heartbeat:
+            return true
+        case .open(.aggregate(.daily)):
+            return !feature.tracks.isEmpty
+        case .open(.playlist), .open(.radarPlaylist):
+            return true
+        case .open, .similarArtists:
+            return false
         }
-    }
-}
-
-private struct AggregateFeatureCard: View, Equatable {
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.feature == rhs.feature }
-
-    let feature: AggregateFeature
-    @Environment(\.openDestination) private var openDestination
-    @State private var isHovering = false
-    @State private var hoverExit: Task<Void, Never>?
-    private let player = PlayerService.shared
-
-    init(feature: AggregateFeature) { self.feature = feature }
-
-    var body: some View {
-        Button(action: open) {
-            FeaturedCard(provider: feature.provider, coverURL: feature.coverURL, headline: feature.headline,
-                         caption: feature.caption, detail: feature.detail, hidesMark: isHovering)
-                #if os(macOS)
-                // Inside the label, so the button scales with its card.
-                .overlay(alignment: .topTrailing) { playButton }
-                #endif
-        }
-        // FeaturedCard already carries its own shared cached shadow.
-        .buttonStyle(InteractiveCardStyle(showShadow: false))
-        #if os(iOS)
-        // On iOS a button inside another's label may lose its taps.
-        .overlay(alignment: .topTrailing) { playButton }
-        #endif
-        .scrollAwareHover(perform: hover)
-        .onDisappear {
-            hoverExit?.cancel()
-            isHovering = false
-        }
-        .contextMenu { Button("播放", systemImage: "play.fill", action: play) }
-        .accessibilityAction(named: "播放", play)
-    }
-
-    @ViewBuilder
-    private var playButton: some View {
-        ZStack {
-            if isHovering {
-                FeaturedCardPlayButton(provider: feature.provider, visible: true, action: play)
-                    .transition(.opacity.combined(with: .scale(scale: 0.7)))
-            }
-        }
-        .animation(AppAnimation.spring, value: isHovering)
-    }
-
-    private func hover(_ hovering: Bool) {
-        hoverExit?.cancel()
-        #if os(iOS)
-        // Pencil hovering ends as the tip touches down; the button must outlive
-        // that tap instead of letting it fall through to the card.
-        if !hovering {
-            hoverExit = Task {
-                try? await Task.sleep(nanoseconds: 400_000_000)
-                if !Task.isCancelled { isHovering = false }
-            }
-            return
-        }
-        #endif
-        isHovering = hovering
     }
 
     private func open() {
-        if case .open(let destination) = feature.action { openDestination(destination) } else { play() }
+        switch feature.action {
+        case .open(let destination): openDestination(destination)
+        default: play()
+        }
     }
 
     private func play() {
         switch feature.action {
         case .fm(let provider): player.startFM(provider: provider)
         case .qqScene: player.startFM(provider: .qq, qqScene: .guessYouLike)
-        case .qishuiScene: player.playQishuiScene(.defaultRecommendation)
+        case .qishuiScene(let scene): player.playQishuiScene(scene)
+        case .heartbeat: startHeartbeat()
+        case .similarArtists:
+            guard let track = player.currentTrack, track.provider == .netease,
+                  let artist = track.artists.first, artist.id > 0 else {
+                ToastCenter.shared.show(String(localized: "播放云村后可查看相似艺人"))
+                return
+            }
+            openDestination(.artistSection(artist.id, .similar))
         case .open:
             if !feature.tracks.isEmpty {
                 player.play(tracks: feature.tracks, source: .none)
@@ -359,216 +274,154 @@ private struct AggregateFeatureCard: View, Equatable {
             }
         }
     }
+
+    private func startHeartbeat() {
+        let mode = AggregateMode.shared
+        guard let playlist = mode.likedPlaylist(of: .netease),
+              let seed = mode.likedIDs(of: .netease).randomElement() else {
+            ToastCenter.shared.show(String(localized: "先收藏一些云村歌曲吧"))
+            return
+        }
+        Task {
+            do {
+                let tracks = try await MusicProviderContext.scope(.netease) {
+                    try await NeteaseAPI.intelligenceList(songID: seed, playlistID: playlist.id)
+                }
+                guard !tracks.isEmpty else {
+                    ToastCenter.shared.show(String(localized: "心动模式暂时不可用"))
+                    return
+                }
+                player.play(tracks: tracks, source: .playlist(playlist.id), context: .heartbeat)
+                ToastCenter.shared.show(String(localized: "已开启心动模式"))
+            } catch {
+                ToastCenter.shared.show(error.localizedDescription)
+            }
+        }
+    }
 }
 
-/// One section of one platform, as data.
-private struct AggregateSection: Identifiable, Equatable {
-    enum Content: Equatable {
-        case failure(title: String, message: String)
-        case loading(title: String)
-        case songs([Track], title: String, page: AggregatePage)
-        case scenes([QishuiListeningScene], isLoading: Bool)
-        case playlists([PlaylistSummary], slot: HomeDiscoverySlot)
-        case albums([AlbumSummary])
-        case artists([ArtistSummary])
-    }
-
-    let id: String
+private struct AggregateProviderFeatureCard: View {
     let home: AggregateProviderHome
-    let content: Content
+    let features: [AggregateFeature]
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
-        lhs.id == rhs.id && lhs.home === rhs.home && lhs.content == rhs.content
-    }
+    private var provider: MusicProvider { home.provider }
 
-    /// Qishui's listening modes, every platform's songs, then playlists, then albums and artists.
-    /// `featured` playlists already have a card in the first row.
-    @MainActor
-    static func all(in homes: [AggregateProviderHome], featured: Set<Int>) -> [AggregateSection] {
-        let sections = homes.flatMap { modules(of: $0, featured: featured) }
-        return (0...4).flatMap { group in sections.filter { $0.group == group } }
-    }
-
-    /// Sections of one kind are equally tall.
-    var kind: String {
-        switch content {
-        case .failure: return "home-failure"
-        case .loading, .songs: return "home-songs"
-        case .scenes: return "home-scenes"
-        case .playlists: return "home-playlists"
-        case .albums: return "home-albums"
-        case .artists: return "home-artists"
-        }
-    }
-
-    private var group: Int {
-        switch content {
-        case .scenes: return 0
-        case .failure, .loading, .songs: return 1
-        case .playlists: return 2
-        case .albums: return 3
-        case .artists: return 4
-        }
-    }
-
-    @MainActor
-    private static func modules(of home: AggregateProviderHome, featured: Set<Int>) -> [AggregateSection] {
-        let discovery = home.discovery
-        let songSlots = Set(home.songSlots)
-        let shelves = Dictionary(home.playlistShelves(excluding: featured).map { ($0.slot, $0.playlists) },
-                                 uniquingKeysWith: { first, _ in first })
-        var result: [AggregateSection] = []
-        // Daily songs live in their featured card; only a failure needs a row here.
-        if home.daily.isEmpty, !home.isLoadingDaily, let error = home.dailyError {
-            result.append(.init(id: "daily:\(home.id)", home: home,
-                                content: .failure(title: home.dailyTitle, message: error)))
-        }
-        for module in home.provider.homeModules {
-            let content: Content?
-            switch module {
-            case .similar:
-                let tracks = home.suggestions.likedTracks
-                content = tracks.isEmpty ? nil : .songs(tracks, title: String(localized: "根据你喜爱的歌曲推荐"),
-                                                        page: .liked(home.provider))
-            case .scenes:
-                content = .scenes(home.scenes, isLoading: home.isLoadingScenes)
-            case .albums:
-                content = home.albums.isEmpty ? nil : .albums(home.albums)
-            case .artists:
-                content = home.artists.isEmpty ? nil : .artists(home.artists)
-            case .discovery(let slot) where home.provider.showsSongRows(slot):
-                if !songSlots.contains(slot) {
-                    content = nil
-                } else if case .songs(let tracks) = discovery.contents[slot], !tracks.isEmpty {
-                    content = .songs(tracks, title: home.provider.homeTitle(for: slot), page: .discovery(home.provider, slot))
-                } else {
-                    content = discovery.loadingSlots.contains(slot) && discovery.isLoading ? .loading(title: home.provider.homeTitle(for: slot)) : nil
-                }
-            case .discovery(let slot):
-                content = shelves[slot].map { .playlists($0, slot: slot) }
+    private var options: [AggregateFeature] {
+        var result = features
+        if provider == .qishui {
+            result.removeAll {
+                if case .qishuiScene(_) = $0.action { return true }
+                return false
             }
-            if let content { result.append(.init(id: "\(module.id):\(home.id)", home: home, content: content)) }
+            result.append(contentsOf: QishuiListeningScene.preferences.map { scene in
+                AggregateFeature(id: "scene:\(provider.rawValue):\(scene.id)", provider: provider,
+                                 headline: scene.title, caption: String(localized: "听歌模式"),
+                                 detail: provider.name, action: .qishuiScene(scene))
+            })
+            result.append(AggregateFeature(
+                id: "other-scenes:\(provider.rawValue)", provider: provider,
+                headline: String(localized: "其他模式"), caption: String(localized: "更多听歌模式"),
+                detail: provider.name, action: .open(.aggregate(.qishuiModes(provider)))))
         }
-        if !discovery.failedSlots.isEmpty, !discovery.isLoading, discovery.contents.isEmpty {
-            result.append(.init(id: "failed:\(home.id)", home: home,
-                                content: .failure(title: String(localized: "推荐"),
-                                                  message: String(localized: "推荐加载失败，请重试"))))
+        func addShortcut(_ id: String, _ headline: String, _ action: AggregateFeatureAction,
+                         caption: String = String(localized: "平台推荐")) {
+            let featureID = "\(id):\(provider.rawValue)"
+            guard !result.contains(where: { $0.id == id || $0.id == featureID }) else { return }
+            result.append(AggregateFeature(
+                id: featureID, provider: provider, headline: headline,
+                caption: caption, detail: provider.name, action: action))
+        }
+        if provider != .bodian, provider.supports(.dailySongs) {
+            addShortcut("daily:\(home.id)", home.dailyTitle, .open(.aggregate(.daily(provider))),
+                        caption: String(localized: "每日精选"))
+        }
+        switch provider {
+        case .netease:
+            addShortcut("fm:\(home.id)", String(localized: "漫游"), .fm(provider))
+            addShortcut("heartbeat", String(localized: "心动"), .heartbeat)
+            addShortcut("radars", String(localized: "雷达歌单"), .open(.aggregate(.radars(provider))))
+            addShortcut("similar:\(home.id)", String(localized: "相似歌曲"),
+                        .open(.aggregate(.liked(provider))), caption: String(localized: "根据喜爱的歌曲推荐"))
+            addShortcut("similar-artists", String(localized: "相似艺人"), .similarArtists,
+                        caption: String(localized: "基于当前播放"))
+        case .qq:
+            addShortcut("fm:\(home.id)", String(localized: "猜你喜欢"), .qqScene)
+        case .kugou:
+            addShortcut("fm:\(home.id)", String(localized: "私人漫游"), .fm(provider))
+            addShortcut("for-you", String(localized: "猜你喜欢"),
+                        .open(.aggregate(.discovery(provider, .forYou))))
+            addShortcut("most-collected", String(localized: "热藏"),
+                        .open(.exploreCategory("热藏")), caption: String(localized: "收藏量排序"))
+            addShortcut("new-songs", String(localized: "新歌推荐"),
+                        .open(.aggregate(.discovery(provider, .newSongs))))
+            addShortcut("trending", String(localized: "大家都在听的热歌"),
+                        .open(.aggregate(.discovery(provider, .trending))))
+        case .bodian:
+            addShortcut("fm:\(home.id)", String(localized: "AI DJ"), .fm(provider))
+            addShortcut("personal-playlists", String(localized: "心流智能推荐"),
+                        .open(.aggregate(.discovery(provider, .personalPlaylists))))
+            addShortcut("treasure-playlists", String(localized: "宝藏歌单库"),
+                        .open(.aggregate(.discovery(provider, .treasurePlaylists))))
+        case .qishui, .migu, .kuwo:
+            break
+        }
+        if [.netease, .qq, .kugou].contains(provider) {
+            addShortcut("toplists", String(localized: "排行榜"), .open(.providerToplists(provider)),
+                        caption: String(localized: "音乐榜单"))
         }
         return result
     }
-}
 
-private struct AggregateSectionView: View, Equatable {
-    static func == (lhs: Self, rhs: Self) -> Bool { lhs.section == rhs.section }
-
-    let section: AggregateSection
-    @Environment(\.openDestination) private var openDestination
-
-    private var home: AggregateProviderHome { section.home }
-    private var provider: MusicProvider { home.provider }
+    private var isLoading: Bool {
+        home.isLoadingDaily || home.discovery.isLoading
+            || (provider.homeModules.contains(.scenes) && home.isLoadingScenes)
+    }
 
     var body: some View {
-        // The container keeps every section exactly one row of the lazy stack.
-        VStack(alignment: .leading, spacing: 0) {
-            switch section.content {
-            case .scenes(let scenes, let isLoading): sceneShelf(scenes, isLoading: isLoading)
-            case .failure(let title, let message): failure(title, message: message)
-            case .loading(let title): loading(title)
-            case .songs(let tracks, let title, let page): songs(tracks, title: title, page: page)
-            case .playlists(let playlists, let slot): playlistShelf(playlists, slot: slot)
-            case .albums(let albums): albumShelf(albums)
-            case .artists(let artists): artistShelf(artists)
+        VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+            HStack {
+                Text(provider.name)
+                    .font(Theme.Typography.cardTitle)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
-
-    private func sceneShelf(_ scenes: [QishuiListeningScene], isLoading: Bool) -> some View {
-        VStack(alignment: .leading, spacing: HomeLayout.headerSpacing) {
-            AggregateSectionHeader(provider: provider, title: String(localized: "听歌模式"))
-            QishuiScenesModule(scenes: scenes, isLoading: isLoading)
-        }
-    }
-
-    private func playlistShelf(_ playlists: [PlaylistSummary], slot: HomeDiscoverySlot) -> some View {
-        VStack(alignment: .leading, spacing: HomeLayout.headerSpacing) {
-            AggregateSectionHeader(provider: provider, title: provider.homeTitle(for: slot)) {
-                openDestination(.aggregate(.discovery(provider, slot)))
-            }
-            HomeCoverShelf(items: playlists, cardWidth: HomeLayout.coverSize) { playlist in
-                NavigationLink(value: Destination.playlist(playlist.id)) {
-                    PlaylistCoverCard(playlist: playlist,
-                                      subtitle: slot == .radios ? playlist.copywriter ?? playlist.creator?.nickname : nil,
-                                      size: HomeLayout.coverSize, cornerRadius: HomeLayout.coverCornerRadius)
-                }
-                .buttonStyle(.interactiveCard)
-            }
-        }
-    }
-
-    private func albumShelf(_ albums: [AlbumSummary]) -> some View {
-        VStack(alignment: .leading, spacing: HomeLayout.headerSpacing) {
-            AggregateSectionHeader(provider: provider, title: String(localized: "新碟上架")) {
-                openDestination(.aggregate(.albums(provider)))
-            }
-            HomeCoverShelf(items: albums, cardWidth: HomeLayout.coverSize) { album in
-                NavigationLink(value: Destination.album(album.id)) {
-                    CoverCardBody(coverURL: album.picUrl?.resizedImageURL(384), title: album.name,
-                                  subtitle: album.artistName, size: HomeLayout.coverSize,
-                                  cornerRadius: HomeLayout.coverCornerRadius, reservesTitleSpace: true)
-                }
-                .buttonStyle(.interactiveCard)
-            }
-        }
-    }
-
-    private func artistShelf(_ artists: [ArtistSummary]) -> some View {
-        VStack(alignment: .leading, spacing: HomeLayout.headerSpacing) {
-            AggregateSectionHeader(provider: provider, title: String(localized: "推荐歌手")) {
-                openDestination(.aggregate(.artists(provider)))
-            }
-            ProfileDetailCoverShelf(itemCount: artists.count, resetKey: artists.first?.id,
-                                    artistCards: true) { visibleCount in
-                ForEach(artists.prefix(visibleCount)) { artist in
-                    NavigationLink(value: Destination.artist(artist.id)) {
-                        ProfileDetailArtistCardBody(artist: artist)
+            if options.isEmpty, isLoading {
+                VStack(spacing: Theme.Spacing.small) {
+                    ForEach(0..<4, id: \.self) { _ in
+                        SkeletonView(cornerRadius: Theme.Radius.standard)
+                            .frame(height: 44)
                     }
-                    .buttonStyle(.interactiveCard)
+                }
+                .accessibilityLabel("正在加载推荐")
+            } else if options.isEmpty {
+                Text("暂无推荐内容")
+                    .font(Theme.Typography.secondary)
+                    .foregroundStyle(.white.opacity(0.75))
+                    .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+            } else {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
+                          spacing: Theme.Spacing.small) {
+                    ForEach(options) { feature in
+                        Coda02AggregateFeatureOption(feature: feature)
+                    }
                 }
             }
-            .compatScrollClipDisabled()
         }
-    }
-
-    private func songs(_ tracks: [Track], title: String, page: AggregatePage) -> some View {
-        VStack(alignment: .leading, spacing: HomeLayout.songHeaderSpacing) {
-            AggregateSectionHeader(provider: provider, title: title) { openDestination(.aggregate(page)) }
-            MusicTrackPanel(tracks: tracks, scrollsHorizontally: true,
-                            horizontalRowLimit: 3, horizontalInset: Theme.Layout.trackListInset,
-                            showsHorizontalPanel: false, showsRowSeparators: false)
-        }
+        .padding(Theme.Spacing.component)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
-
-    private func loading(_ title: String) -> some View {
-        VStack(alignment: .leading, spacing: HomeLayout.songHeaderSpacing) {
-            AggregateSectionHeader(provider: provider, title: title)
-            MusicLibraryLoadingView(rowsPerColumn: 3, scrollsHorizontally: true, showsHorizontalPanel: false,
-                                    horizontalInset: Theme.Layout.trackListInset)
-        }
-    }
-
-    private func failure(_ title: String, message: String) -> some View {
-        VStack(alignment: .leading, spacing: HomeLayout.songHeaderSpacing) {
-            AggregateSectionHeader(provider: provider, title: title)
-            HStack(spacing: Theme.Spacing.control) {
-                Text(message).foregroundStyle(.secondary).lineLimit(2)
-                Button("重试") { Task { await home.load(force: true) } }
+        .foregroundStyle(.white)
+        .background {
+            GeometryReader { proxy in
+                MusicAccountCardBackground(style: .flowing(provider), size: proxy.size)
             }
-            .font(Theme.Typography.secondary)
-            .frame(maxWidth: .infinity, minHeight: 64)
-            .padding(.horizontal, Theme.Layout.contentInset)
         }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous)
+                .strokeBorder(.white.opacity(0.28), lineWidth: 0.5)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("aggregate-feature-provider-\(provider.rawValue)")
     }
 }
 
@@ -590,13 +443,14 @@ struct AggregateSectionHeader: View {
 }
 
 enum AggregatePage: Hashable {
-    case daily(MusicProvider), liked(MusicProvider)
+    case daily(MusicProvider), liked(MusicProvider), radars(MusicProvider), qishuiModes(MusicProvider)
     case discovery(MusicProvider, HomeDiscoverySlot)
     case albums(MusicProvider), artists(MusicProvider)
 
     var provider: MusicProvider {
         switch self {
-        case .daily(let provider), .liked(let provider), .discovery(let provider, _),
+        case .daily(let provider), .liked(let provider), .radars(let provider), .qishuiModes(let provider),
+             .discovery(let provider, _),
              .albums(let provider), .artists(let provider): return provider
         }
     }
@@ -605,6 +459,8 @@ enum AggregatePage: Hashable {
         switch self {
         case .daily(let provider): return AggregateProviderHome.dailyTitle(of: provider)
         case .liked: return String(localized: "根据你喜爱的歌曲推荐")
+        case .radars: return String(localized: "雷达歌单")
+        case .qishuiModes: return String(localized: "其他模式")
         case .discovery(let provider, let slot): return provider.homeTitle(for: slot)
         case .albums: return String(localized: "新碟上架")
         case .artists: return String(localized: "推荐歌手")
@@ -628,7 +484,7 @@ struct AggregatePageView: View {
             guard provider.showsSongRows(slot) else { return nil }
             if case .songs(let tracks) = home?.discovery.contents[slot] { return tracks }
             return []
-        case .albums, .artists: return nil
+        case .radars, .qishuiModes, .albums, .artists: return nil
         }
     }
 
@@ -636,6 +492,8 @@ struct AggregatePageView: View {
         Group {
             if let songs {
                 AggregateSongsPage(page: page, home: home, tracks: songs)
+            } else if case .qishuiModes = page {
+                qishuiModes
             } else {
                 grid
             }
@@ -644,6 +502,22 @@ struct AggregatePageView: View {
             model.sync()
             await home?.load(force: force)
         }
+    }
+
+    private var qishuiModes: some View {
+        ScenePreservingScrollView {
+            VStack(alignment: .leading, spacing: Theme.Spacing.component) {
+                HStack(spacing: Theme.Spacing.control) {
+                    PlatformMark(provider: page.provider, size: 32)
+                    Text(page.title).font(Theme.Typography.detailTitle).lineLimit(1)
+                }
+                .padding(.horizontal, Theme.Layout.contentInset)
+                QishuiScenesModule(scenes: home?.scenes ?? [], isLoading: home?.isLoadingScenes ?? true)
+                PlayerClearanceSpacer()
+            }
+            .padding(.top, Theme.Layout.contentInset)
+        }
+        .navigationTitle(page.title)
     }
 
     private var grid: some View {
@@ -677,6 +551,14 @@ struct AggregatePageView: View {
                 NavigationLink(value: Destination.artist(artist.id)) { ProfileDetailArtistCardBody(artist: artist) }
                     .buttonStyle(.cardPress)
             }
+        case .radars:
+            ForEach(home?.radars ?? []) { radar in
+                NavigationLink(value: Destination.radarPlaylist(radar.id)) {
+                    CoverCardBody(coverURL: radar.coverURL?.resizedImageURL(384),
+                                  title: radar.title, subtitle: radar.subtitle)
+                }
+                .buttonStyle(.cardPress)
+            }
         case .discovery(_, let slot):
             ForEach(home?.playlists(in: slot) ?? []) { playlist in
                 NavigationLink(value: Destination.playlist(playlist.id)) {
@@ -684,7 +566,7 @@ struct AggregatePageView: View {
                 }
                 .buttonStyle(.cardPress)
             }
-        case .daily, .liked:
+        case .daily, .liked, .qishuiModes:
             EmptyView()
         }
     }
@@ -723,7 +605,7 @@ private struct AggregateSongsPage: View {
         case .liked: return home?.suggestions.likedError
         case .discovery(_, let slot):
             return home?.discovery.failedSlots.contains(slot) == true ? String(localized: "推荐加载失败，请重试") : nil
-        case .albums, .artists: return nil
+        case .radars, .qishuiModes, .albums, .artists: return nil
         }
     }
 

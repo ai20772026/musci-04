@@ -656,6 +656,7 @@ struct MainWindow: View {
                 .environment(\.sceneScrollPage, .init(section: scrollSection, path: []))
                 #endif
                 .playerContentInset()
+                .modifier(TransparentPageNavigationBackground(enabled: pageBackgroundEnabled))
                 .appDestinations()
         }
         .environment(\.mainColumnGeometry, mainColumnGeometry)

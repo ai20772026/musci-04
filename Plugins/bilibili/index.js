@@ -367,12 +367,28 @@ module.exports.activate = function (coda) {
   }
 
   function videoPageSong(video, page) {
+    const parts = video.pages.map((item) => ({
+      id: item.page === 1 ? video.bvid : video.bvid + ':p' + item.page,
+      title: item.title,
+      artists: [{name: video.uploader || 'Bilibili'}],
+      album: {id: video.bvid, name: video.title},
+      durationMs: item.durationMs,
+      coverUrl: item.coverUrl || video.coverUrl,
+      data: {
+        bvid: video.bvid,
+        aid: video.aid,
+        cid: item.cid,
+        page: item.page,
+        source: 'bilibili',
+      },
+    }));
     const data = {
       bvid: video.bvid,
       aid: video.aid,
       cid: page.cid,
       page: page.page,
       source: 'bilibili',
+      parts,
     };
     return {
       id: page.page === 1 ? video.bvid : video.bvid + ':p' + page.page,

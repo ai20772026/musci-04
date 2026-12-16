@@ -621,19 +621,40 @@ final class PlayerService: ObservableObject {
     func play(tracks: [Track], source: PlaySource, startAt track: Track? = nil,
               context: PlayContext? = nil) {
         guard !tracks.isEmpty else { return }
-        RunLog.info(.playback, "播放列表 \(tracks.count) 首，从 \(PlaybackDiagnostics.name(track ?? tracks[0])) 开始")
-        tracks.forEach { PlatformCatalogStore.shared.restore($0) }
+        let startTrack = track ?? tracks[0]
+        var playbackTracks = tracks
+        do {
+            if let parts = try bilibiliParts(for: startTrack) {
+                guard let selectedPart = parts.firstIndex(where: { $0.id == startTrack.id }) else {
+                    throw MusicProviderError.missingTrack
+                }
+                let partIDs = Set(parts.map(\.id))
+                let queueIndex = playbackTracks.firstIndex(where: { $0.id == startTrack.id })
+                if let queueIndex {
+                    let prefix = Array(playbackTracks.prefix(through: queueIndex))
+                    let suffix = playbackTracks.dropFirst(queueIndex + 1).filter { !partIDs.contains($0.id) }
+                    playbackTracks = prefix + Array(parts.dropFirst(selectedPart + 1)) + suffix
+                } else {
+                    playbackTracks = [startTrack] + Array(parts.dropFirst(selectedPart + 1))
+                        + playbackTracks.filter { !partIDs.contains($0.id) }
+                }
+            }
+        } catch {
+            RunLog.error(.playback, "无法准备哔哩哔哩分P播放队列：\(RunLog.describe(error))")
+            ToastCenter.shared.show(error.localizedDescription)
+        }
+        RunLog.info(.playback, "播放列表 \(playbackTracks.count) 首，从 \(PlaybackDiagnostics.name(startTrack)) 开始")
+        playbackTracks.forEach { PlatformCatalogStore.shared.restore($0) }
         if let context { recordRecent(context) }
         isFMMode = false
-        queue = tracks
+        queue = playbackTracks
         self.source = source
         playNextList.removeAll()
-        let startTrack = track ?? tracks[0]
         if shuffleEnabled {
             reshuffle(keeping: startTrack)
             currentIndex = 0
         } else {
-            currentIndex = tracks.firstIndex(where: { $0.id == startTrack.id }) ?? 0
+            currentIndex = playbackTracks.firstIndex(where: { $0.id == startTrack.id }) ?? 0
         }
         startPlaying(activeQueue[currentIndex])
         qishuiContinuation.reset()
@@ -680,14 +701,42 @@ final class PlayerService: ObservableObject {
         }
     }
 
-    /// Insert a track right after the current one.
+    /// Add the selected track, or its remaining Bilibili parts, to the next-up list.
     func addToPlayNext(_ track: Track, playNow: Bool = false) {
-        playNextList.append(track)
+        var tracksToAdd = [track]
+        do {
+            if let parts = try bilibiliParts(for: track) {
+                guard let selectedPart = parts.firstIndex(where: { $0.id == track.id }) else {
+                    throw MusicProviderError.missingTrack
+                }
+                tracksToAdd = Array(parts.dropFirst(selectedPart))
+                if currentTrack?.id == track.id { tracksToAdd.removeFirst() }
+            }
+        } catch {
+            RunLog.error(.playback, "无法读取哔哩哔哩分P选集：\(RunLog.describe(error))")
+            ToastCenter.shared.show(error.localizedDescription)
+            return
+        }
+        guard !tracksToAdd.isEmpty else {
+            ToastCenter.shared.show(String(localized: "当前视频没有可加入的后续分P"))
+            return
+        }
+        playNextList.append(contentsOf: tracksToAdd)
         if playNow || currentTrack == nil {
             advanceToNext(userInitiated: true)
         } else {
             ToastCenter.shared.show(String(localized: "已添加到下一首播放"))
         }
+    }
+
+    private func bilibiliParts(for track: Track) throws -> [Track]? {
+        guard track.provider.rawValue == "bilibili",
+              let song = track.platformSong,
+              let parts = song.reference.pluginData?["parts"]?.array,
+              parts.count > 1 else { return nil }
+        let songs = parts.compactMap { PluginModels.song($0, provider: track.provider) }
+        guard songs.count == parts.count else { throw MusicProviderError.missingTrack }
+        return try PlatformCatalogStore.shared.tracks(songs)
     }
 
     func togglePlayPause() {

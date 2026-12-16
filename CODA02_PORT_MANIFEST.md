@@ -43,7 +43,7 @@
 | 本地歌曲收藏存储 | `Sources/Coda/Core/Storage/Coda02LocalFavoritesStore.swift`、`Sources/Coda/Features/Shared/TrackList.swift` | 独立 JSON 本地存储；曲目菜单可添加或移除本地收藏；本地收藏页可播放可用曲目 |
 | 本地专辑收藏存储 | `Sources/Coda/Core/Storage/Coda02LocalAlbumFavoritesStore.swift`、`Sources/Coda/Features/Pages/Coda02LocalAlbumFavoritesView.swift`、`Sources/Coda/Features/Detail/AlbumDetailView.swift` | 独立 JSON 本地存储；专辑详情菜单可收藏或取消收藏；收藏页可跳转详情并移除 |
 | 本地曲目兼容 | `Sources/Coda/Core/Models/Track.swift` | 增加本地曲目 ID、身份键和 `isLocalOnly`，使 LXMC 未匹配曲目可持久化、展示和重新导出 |
-| Bilibili 插件平台 | `Plugins/bilibili/plugin.json`、`Plugins/bilibili/index.js`、`Plugins/bilibili.codaplugin`、`Sources/Coda/Features/Pages/Coda02BilibiliView.swift` | 按 Coda-09 插件格式实现 Bilibili 扫码登录、搜索、视频详情和音频播放；推荐页、探索页和搜索页只展示插件平台能力，不在宿主内实现 API |
+| Bilibili 插件平台 | `Plugins/bilibili/plugin.json`、`Plugins/bilibili/index.js`、`Plugins/bilibili.codaplugin`、`Sources/Coda/Features/Pages/Coda02BilibiliView.swift` | 按 Coda-09 插件格式实现 Bilibili 扫码登录、视频/UP 主搜索、分P连续播放与待播队列；推荐页、探索页和搜索页只展示插件平台能力，不在宿主内实现 API |
 | 聚合搜索 | 原有 `SearchView.swift` 和 `Core/API/Shared/AggregateSearch.swift` 保持 Coda-09 模型 | 保留现有聚合搜索结果合并及失败平台提示 |
 | 单平台搜索 | 原有 Coda-09 搜索作用域与 `SearchSession.platform` 保持不变 | 保持平台单独搜索作用域 |
 | 分类搜索 | 原有 Coda-09 分类标签、结果分页和分类结果路由保持不变 | 保持综合、单曲、歌手、专辑、歌单分类能力 |
@@ -72,7 +72,7 @@
 | 修复项 | 根因 | 成功实现逻辑 | 关键文件 | 合并注意 |
 |---|---|---|---|---|
 | 页面流体动效切页闪现/消失 | 页面根视图仍绘制不透明背景，覆盖全局流体层；嵌套页面的默认底色也会盖住自定义流体背景 | `Coda02PageBackgroundStyle` 始终将页面根视图设为透明并隐藏滚动容器背景；无自定义背景时由窗口层绘制原有纯色回退，启用流体背景时由窗口层或页面自定义背景露出；五个主页面统一应用该 modifier | `Sources/Coda/Features/Shared/Coda02PageBackgroundStyle.swift`、`Home/AggregateHomeView.swift`、`Explore/Coda02ExploreView.swift`、`Pages/SearchView.swift`、`Pages/LibraryView.swift`、`Pages/Coda02LocalAccountView.swift` | 合并时不要把页面级 `.background` 与根级流体背景同时设为不透明；保留 `CUSTOM: coda02-port` |
-| 推荐页样式未迁移 | Coda-09 使用横向单行卡片，缺少 Coda-02 的平台分组与流体卡片容器 | `AggregateFeaturedRow` 按 `browsingProviders` 分组，平台内使用自适应网格；每组使用 `MusicAccountCardBackground(.flowing)`，加载中保留骨架；数据模型与点击/播放逻辑仍走 Coda-09 `AggregateFeature` | `Sources/Coda/Features/Home/AggregateHomeView.swift` | 若上游已改动 `AggregateFeature` 或 `AggregateFeaturedRow`，只合并视图层，不改数据加载 |
+| 推荐页结构偏离 Coda-02 | 精选区混入雷达/推荐歌单封面，并在其下额外展示歌曲、歌单、专辑和艺人栏目 | 只展示按平台分组的精选卡片及 Coda-02 风格快捷入口；精选动态内容限定为每日推荐/连续推荐；iOS 无启用平台时仍展示 B 站入口，macOS 显示平台启用提示；其他发现内容仍可从快捷入口打开 | `Sources/Coda/Features/Home/AggregateHomeView.swift`、`Sources/Coda/Features/Home/AggregateHomeModel.swift` | 保留 `AggregateSectionHeader` 供探索/排行榜页使用；不要在推荐页恢复额外内容栏目 |
 | 音乐库样式未迁移 | Coda-09 缺少 Coda-02 横屏收藏专辑轮播与页面背景接入 | 新增独立 `Coda02LibraryLandscapeView`，按收藏专辑做 3D 轮播、拖拽、指示器和辅助功能切换；`LibraryView` 根据手机横屏或 iPad 横向切换，并将流体调色传给页面背景 | `Sources/Coda/Features/Pages/Coda02LibraryLandscapeView.swift`、`Pages/LibraryView.swift`、`Shared/ProfileDetailLayout.swift` | 保留 `AggregateCollections` 数据源；不要复制 Coda-02 的旧平台 API |
 | 搜索前后界面重复/分类缺失 | 分类 Picker 被放在“有搜索词”分支，搜索历史与结果分支关系不清晰 | 将作用域胶囊和分类胶囊移到查询分支之外，始终显示；只有查询为空时显示历史，查询非空时只显示对应结果；分类选择写入 `SearchViewModel.tab`，结果视图按 tab 分页加载 | `Sources/Coda/Features/Pages/SearchView.swift` | 合并时保持 `SearchViewModel` 和 `SearchSession` 的现有接口，避免把历史与结果并列渲染 |
 | Explore 标题与插件参数编译错误 | Coda-09 的 `HomeDiscoverySlot` 无 `title`，插件函数参数名不匹配 | 推荐标题通过 `provider.homeTitle(for:)` 获取；插件入口调用使用 `name:` 标签；推荐槽位通过 `provider.showsSongRows(_:)` 判断 | `Sources/Coda/Features/Explore/Coda02ExploreView.swift` | 若上游调整 home feed API，优先使用 `homeFeedBlock`/`homeTitle`，不要回退到 slot.rawValue 作为 UI 标题 |

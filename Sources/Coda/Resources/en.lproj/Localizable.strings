@@ -104,6 +104,7 @@
 
 /* Track list & context menu */
 "下一首播放" = "Play Next";
+"分P选集加入待播" = "Add video parts to queue";
 "加入歌单…" = "Add to Playlist…";
 "更多操作" = "More Actions";
 "从「我喜欢」中移除" = "Remove from Liked Songs";
@@ -282,6 +283,7 @@
 "操作失败，专辑下架或版权锁定" = "Action failed — the album is delisted or rights-locked";
 "登录后即可收藏歌曲" = "Sign in to like songs";
 "已添加到下一首播放" = "Added to play next";
+"当前视频没有可加入的后续分P" = "No later video parts to add";
 "获取私人漫游数据失败" = "Failed to load Personal FM";
 "已经是最后一首了" = "Already the last song";
 "VIP 歌曲，当前为试听片段" = "VIP song — playing a trial clip";

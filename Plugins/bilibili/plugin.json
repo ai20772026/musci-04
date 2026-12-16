@@ -5,7 +5,7 @@
     "zh-Hans": "哔哩哔哩",
     "en": "Bilibili"
   },
-  "version": "1.5.0",
+  "version": "1.5.1",
   "author": "Coda-09 plugin port",
   "description": {
     "zh-Hans": "独立 Coda 插件：哔哩哔哩视频和 UP 主搜索、分P连续播放、收藏歌单、BV/分P直达、音质选择、扫码登录与音频播放。",

@@ -554,7 +554,9 @@ struct TrackRow: View {
             catch { ToastCenter.shared.show(error.localizedDescription) }
         }
         TrackDownloadActions(track: track)
-        Button("下一首播放") {
+        let hasBilibiliParts = track.provider.rawValue == "bilibili"
+            && (track.platformSong?.reference.pluginData?["parts"]?.array?.count ?? 0) > 1
+        Button(hasBilibiliParts ? "分P选集加入待播" : "下一首播放") {
             player.addToPlayNext(track)
         }
         Divider()

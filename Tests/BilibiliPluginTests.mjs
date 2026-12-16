@@ -87,6 +87,8 @@ test('video search expands multipart videos into consecutive searchable tracks',
   assert.equal(first.items[0].data.page, 1)
   assert.equal(second.items[0].data.page, 2)
   assert.equal(second.items[0].data.cid, 102)
+  assert.deepEqual(first.items[0].data.parts.map((part) => part.data.cid), [101, 102])
+  assert.deepEqual(second.items[0].data.parts.map((part) => part.data.page), [1, 2])
   assert.equal(third.items[0].data.bvid, 'BVabcdefghij')
 })
 
@@ -107,4 +109,5 @@ test('creator detail includes every part of its listed videos', async () => {
 
   assert.equal(detail.artist.name, '测试 UP')
   assert.deepEqual(detail.songs.map((song) => song.data.cid), [101, 102])
+  assert.deepEqual(detail.songs[0].data.parts.map((part) => part.data.page), [1, 2])
 })

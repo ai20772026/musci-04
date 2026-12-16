@@ -1367,6 +1367,7 @@ public struct IOSMainWindow: View {
     ) -> some View {
         NavigationStack(path: binding(for: tab)) {
             content()
+                .modifier(TransparentPageNavigationBackground(enabled: pageBackgroundEnabled))
                 .appDestinations()
         }
         // The title bar goes too; `landscapeBackButton` stands in for its back button.
