@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-/// One enabled platform's recommendations on the aggregated home page.
+/// One platform's recommendations on the aggregated home page.
 @MainActor
 final class AggregateProviderHome: ObservableObject, Identifiable {
     /// The user ID of a platform browsed without an account.
@@ -202,9 +202,11 @@ final class AggregateHomeModel: ObservableObject {
     /// Keeps each platform's loaded page; a changed account starts over.
     func sync() {
         let mode = AggregateMode.shared
-        let providers = AppPlatformRegistry.musicProviders(intersecting: mode.browsingProviders)
+        let providers = AppPlatformRegistry.musicProviders(intersecting: mode.recommendationProviders)
         let next = providers.map { provider -> AggregateProviderHome in
-            let userID = mode.userID(of: provider) ?? AggregateProviderHome.guestID
+            let userID = mode.isEnabled(provider)
+                ? mode.userID(of: provider) ?? AggregateProviderHome.guestID
+                : AggregateProviderHome.guestID
             return homes.first { $0.provider == provider && $0.userID == userID }
                 ?? AggregateProviderHome(provider: provider, userID: userID)
         }

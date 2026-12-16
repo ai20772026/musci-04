@@ -60,7 +60,7 @@ struct ProviderPlaylistCategoriesView: View {
         .background {
             FlowingPalettePageBackground(
                 palette: provider.palette,
-                paletteKey: "provider-\(provider.rawValue)"
+                paletteKey: provider.flowingPaletteKey
             )
         }
         .task { await load() }
@@ -135,7 +135,7 @@ struct ProviderPlaylistCategoryView: View {
         .background {
             FlowingPalettePageBackground(
                 palette: provider.palette,
-                paletteKey: "provider-\(provider.rawValue)"
+                paletteKey: provider.flowingPaletteKey
             )
         }
         .task(id: ExploreCategoryModel.refreshKey(of: category)) { await model.refresh(category) }

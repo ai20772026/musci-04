@@ -49,7 +49,7 @@ struct FlowingMixArtwork: View {
     var body: some View {
         FlowingPaletteArtwork(
             palette: provider.palette,
-            paletteKey: "provider-\(provider.rawValue)",
+            paletteKey: provider.flowingPaletteKey,
             variant: variant,
             size: size,
             cornerRadius: cornerRadius,

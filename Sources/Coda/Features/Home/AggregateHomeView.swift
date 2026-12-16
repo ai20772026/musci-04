@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Recommendations of every enabled platform on one page.
+/// Recommendations of enabled platforms, plus Bilibili's public feed.
 struct AggregateHomeView: View {
     private var phoneLayout = PhonePageLayout()
     @Environment(\.openDestination) private var openDestination
@@ -8,11 +8,13 @@ struct AggregateHomeView: View {
     @StateObject private var model = AggregateHomeModel.shared
 
     private var providers: [MusicProvider] {
-        AppPlatformRegistry.musicProviders(intersecting: mode.browsingProviders)
+        AppPlatformRegistry.musicProviders(intersecting: mode.recommendationProviders)
     }
 
     private var providerKey: String {
-        providers.map { "\($0.rawValue):\(mode.userID(of: $0) ?? "")" }.joined(separator: "|")
+        providers.map {
+            "\($0.rawValue):\(mode.isEnabled($0) ? mode.userID(of: $0) ?? "" : "")"
+        }.joined(separator: "|")
     }
 
     /// The liked library arrives after the page; similar songs wait for it.
@@ -53,7 +55,7 @@ struct AggregateHomeView: View {
         .task(id: likedKey) {
             for home in model.homes { await home.loadSuggestions(force: false) }
         }
-        .onChange(of: mode.browsingProviders) { _ in model.sync() }
+        .onChange(of: mode.recommendationProviders) { _ in model.sync() }
         .panelRefresh(key: "aggregate-home:\(providerKey)") { force in
             async let library: Void = mode.refresh(force: force)
             await model.load(force: force)
@@ -302,6 +304,13 @@ private struct AggregateProviderFeatureCard: View {
             addDiscoveryShortcut("discovery-\(slot.rawValue)", provider.homeTitle(for: slot),
                                  slotName: slot.rawValue)
         }
+        if provider.rawValue == "bilibili",
+           let platform = provider.platform as? any PlatformExplore,
+           let popular = platform.exploreShelves.first(where: { $0.tier == .popular }) {
+            addShortcut("popular-videos", popular.title,
+                        .open(.providerPlaylistCategory(provider, popular.title, popular.feed)),
+                        caption: String(localized: "热门视频"))
+        }
         if [.netease, .qq, .kugou].contains(provider) {
             addShortcut("toplists", String(localized: "排行榜"), .open(.providerToplists(provider)),
                         caption: String(localized: "音乐榜单"))
@@ -438,7 +447,7 @@ struct AggregatePageView: View {
         .background {
             FlowingPalettePageBackground(
                 palette: page.provider.palette,
-                paletteKey: "provider-\(page.provider.rawValue)"
+                paletteKey: page.provider.flowingPaletteKey
             )
         }
         .panelRefresh(key: "aggregate-page:\(page):\(home?.id ?? "")") { force in
@@ -586,7 +595,7 @@ private struct AggregateSongsPage: View {
         .background {
             FlowingPalettePageBackground(
                 palette: page.provider.palette,
-                paletteKey: "provider-\(page.provider.rawValue)"
+                paletteKey: page.provider.flowingPaletteKey
             )
         }
         .musicLibraryNavigationTitle(page.title, enabled: true)

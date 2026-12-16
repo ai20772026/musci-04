@@ -1658,10 +1658,25 @@ private struct NowPlayingTrackInfoRow: View {
     ) -> some View {
         VStack(alignment: alignment, spacing: usesPortraitHeaderSizing ? 2 : Theme.Spacing.tight) {
             HStack(spacing: 6) {
-                Text(player.currentTrack?.name ?? "")
-                    .font(titleFont)
-                    .foregroundStyle(.white)
-                    .lineLimit(1)
+                if let track = player.currentTrack,
+                   track.album.id != 0, !track.album.name.isEmpty {
+                    Button {
+                        onOpenDestination(.album(track.album.id))
+                    } label: {
+                        Text(track.name)
+                            .font(titleFont)
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(track.name)
+                    .accessibilityHint("打开专辑：\(track.album.name)")
+                } else {
+                    Text(player.currentTrack?.name ?? "")
+                        .font(titleFont)
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                }
             }
             if let track = player.currentTrack {
                 NowPlayingTrackDestinationLinks(

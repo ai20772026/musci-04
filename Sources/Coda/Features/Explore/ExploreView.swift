@@ -105,7 +105,7 @@ struct ProviderToplistsView: View {
         .background {
             FlowingPalettePageBackground(
                 palette: provider.palette,
-                paletteKey: "provider-\(provider.rawValue)"
+                paletteKey: provider.flowingPaletteKey
             )
         }
         .panelRefresh(key: "aggregate-toplists:\(providers.map(\.rawValue).joined(separator: "|"))") { force in

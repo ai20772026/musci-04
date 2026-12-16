@@ -2,6 +2,8 @@
 import SwiftUI
 
 struct Coda02BilibiliView: View {
+    private var phoneLayout = PhonePageLayout()
+
     private var provider: MusicProvider? {
         AppPlatformRegistry.all().compactMap(\.provider).first { $0.rawValue == "bilibili" }
     }
@@ -9,16 +11,70 @@ struct Coda02BilibiliView: View {
     var body: some View {
         Group {
             if let provider {
-                ProviderPlaylistCategoriesView(provider: provider)
+                browsePage(provider)
             } else {
                 EmptyStateView(
                     icon: "puzzlepiece.extension",
                     title: "哔哩哔哩插件未启用",
-                    subtitle: "安装并启用哔哩哔哩插件后，可浏览推荐视频与分类"
+                    subtitle: "安装并启用哔哩哔哩插件后，可浏览推荐视频与热门视频"
                 )
                 .frame(maxWidth: .infinity, minHeight: 300)
             }
         }
         .appTabRootNavigationTitle("哔哩哔哩")
+    }
+
+    private func browsePage(_ provider: MusicProvider) -> some View {
+        let shelves = (provider.platform as? any PlatformExplore)?.exploreShelves ?? []
+        return ScenePreservingScrollView {
+            VStack(alignment: .leading, spacing: Theme.Spacing.section) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+                    Text(provider.name)
+                        .font(Theme.Typography.cardTitle)
+                    HStack(spacing: Theme.Spacing.control) {
+                        ForEach(shelves, id: \.feed.id) { shelf in
+                            NavigationLink(value: Destination.providerPlaylistCategory(
+                                provider, shelf.title, shelf.feed
+                            )) {
+                                VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+                                    Image(systemName: shelf.tier == .popular ? "flame.fill" : "sparkles")
+                                        .font(.system(size: 18, weight: .semibold))
+                                    Text(shelf.title)
+                                        .font(Theme.Typography.secondary.weight(.medium))
+                                        .lineLimit(1)
+                                }
+                                .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, minHeight: 76, alignment: .leading)
+                                .padding(.horizontal, Theme.Spacing.component)
+                                .background(.white.opacity(0.16),
+                                            in: RoundedRectangle(cornerRadius: 12))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                .padding(Theme.Spacing.component)
+                .foregroundStyle(.white)
+                .background {
+                    GeometryReader { proxy in
+                        MusicAccountCardBackground(style: .flowing(provider), size: proxy.size)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous)
+                        .strokeBorder(.white.opacity(0.24), lineWidth: 0.5)
+                }
+                .padding(.horizontal, phoneLayout.contentInset)
+                .padding(.top, Theme.Spacing.component)
+                PlayerClearanceSpacer()
+            }
+        }
+        .background {
+            FlowingPalettePageBackground(
+                palette: provider.palette,
+                paletteKey: provider.flowingPaletteKey
+            )
+        }
     }
 }

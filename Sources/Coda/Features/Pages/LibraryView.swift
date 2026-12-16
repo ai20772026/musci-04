@@ -52,7 +52,7 @@ struct LibraryView: View {
                             palette: landscapeBackgroundPalette,
                             paletteKey: pageBackgroundEnabled
                                 ? "profile-\(pageBackgroundColorHex)"
-                                : "provider-\(account.provider.rawValue)",
+                                : account.provider.flowingPaletteKey,
                             variant: 1,
                             size: backgroundGeometry.size,
                             isPageBackground: true
@@ -164,6 +164,11 @@ struct LibraryView: View {
 
     private var profileExtras: [LibraryShortcut] {
         var extras: [LibraryShortcut] = []
+        if let bilibili = MusicProvider(rawValue: "bilibili"), bilibili.isAvailable {
+            extras.append(LibraryShortcut(title: bilibili.name, icon: "play.rectangle") {
+                openDestination(.bilibili)
+            })
+        }
         extras.append(LibraryShortcut(title: String(localized: "账号管理"), icon: "person.2") {
             openDestination(.sidebar(.account))
         })

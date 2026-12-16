@@ -72,7 +72,12 @@ struct Coda02ExploreView: View {
                     browseCard("推荐歌单", icon: "sparkles",
                                destination: .providerPlaylistCategory(provider, "推荐歌单", .recommended))
                 }
-                if let platform = provider.platform as? any PlatformExplore,
+                if provider.rawValue == "bilibili",
+                   let platform = provider.platform as? any PlatformExplore,
+                   let popular = platform.exploreShelves.first(where: { $0.tier == .popular }) {
+                    browseCard(LocalizedStringKey(popular.title), icon: "flame.fill",
+                               destination: .providerPlaylistCategory(provider, popular.title, popular.feed))
+                } else if let platform = provider.platform as? any PlatformExplore,
                    !platform.exploreShelves.isEmpty {
                     browseCard("其他歌单", icon: "music.note.list",
                                destination: .providerPlaylistCategories(provider))

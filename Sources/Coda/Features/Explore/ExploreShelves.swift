@@ -159,7 +159,7 @@ struct ExploreCategoryView: View {
             if let provider = category.sources.first?.provider {
                 FlowingPalettePageBackground(
                     palette: provider.palette,
-                    paletteKey: "provider-\(provider.rawValue)"
+                    paletteKey: provider.flowingPaletteKey
                 )
             }
         }

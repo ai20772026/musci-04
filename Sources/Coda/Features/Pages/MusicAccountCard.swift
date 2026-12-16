@@ -31,6 +31,11 @@ struct MusicAccountCardBackground: View {
         switch style {
         case .flowing(let provider):
             FlowingMixArtwork(provider: provider, variant: 0, size: size)
+                .overlay {
+                    if provider.rawValue == "bilibili" {
+                        Color.black.opacity(0.16)
+                    }
+                }
         case .muted(let provider):
             LinearGradient(colors: [provider.palette[1], provider.palette[2]], startPoint: .top, endPoint: .bottom)
                 .saturation(0.22)
