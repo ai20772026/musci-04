@@ -71,6 +71,16 @@ function makeSource() {
               videos: 1, owner: {mid: 9, name: '热门 UP'}},
           ]}}, url.href)
         }
+        if (url.pathname === '/x/web-interface/ranking/v2') {
+          assert.equal(url.searchParams.get('rid'), '3')
+          assert.equal(url.searchParams.get('type'), 'all')
+          return response({code: 0, data: {list: [
+            {bvid: 'BVabcdefghij', title: '音乐排行榜视频', pic: '//i/ranking.jpg',
+              videos: 1, owner: {mid: 10, name: '榜单 UP'}},
+            {bvid: 'BV1234567890', title: '下一首榜单视频', pic: '//i/ranking-next.jpg',
+              videos: 1, owner: {mid: 11, name: '榜单 UP 2'}},
+          ]}}, url.href)
+        }
         if (url.pathname === '/x/space/acc/info') {
           return response({code: 0, data: {name: '测试 UP', face: '//i/avatar.jpg', sign: '简介'}}, url.href)
         }
@@ -142,8 +152,16 @@ test('recommendation and explore feeds expose playable video collections', async
   assert.deepEqual(source.capabilities['coda.home@1'].modules, ['recommendedVideos'])
 
   const shelves = await source.capabilities['explore@1'].getShelves()
-  assert.deepEqual(shelves.map((shelf) => shelf.id), ['recommended', 'popular'])
+  assert.deepEqual(shelves.map((shelf) => shelf.id), ['recommended', 'popular', 'music-ranking'])
   const popular = await source.capabilities['explore@1'].getSectionItems('popular', 0, 20)
   assert.equal(popular.items[0].id, 'video:BVabcdefghij')
   assert.equal(popular.hasMore, false)
+
+  const ranking = await source.capabilities['explore@1'].getSectionItems('music-ranking', 0, 1)
+  assert.equal(ranking.items[0].title, '音乐排行榜视频')
+  assert.equal(ranking.items[0].id, 'video:BVabcdefghij')
+  assert.equal(ranking.hasMore, true)
+  const nextRankingPage = await source.capabilities['explore@1'].getSectionItems('music-ranking', 1, 1)
+  assert.equal(nextRankingPage.items[0].title, '下一首榜单视频')
+  assert.equal(nextRankingPage.hasMore, false)
 })

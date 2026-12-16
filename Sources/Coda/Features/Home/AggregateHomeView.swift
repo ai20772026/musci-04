@@ -159,6 +159,8 @@ private struct Coda02AggregateFeatureOption: View {
         case .open(.radarPlaylist): return "dot.radiowaves.left.and.right"
         case .open(.aggregate(.radars)): return "dot.radiowaves.left.and.right"
         case .open(.playlist): return "music.note.list"
+        case .open(.bilibili): return "square.grid.2x2.fill"
+        case .open(.providerRecommendedArtists): return "person.2"
         default: return "sparkles"
         }
     }
@@ -305,11 +307,14 @@ private struct AggregateProviderFeatureCard: View {
                                  slotName: slot.rawValue)
         }
         if provider.rawValue == "bilibili",
-           let platform = provider.platform as? any PlatformExplore,
-           let popular = platform.exploreShelves.first(where: { $0.tier == .popular }) {
-            addShortcut("popular-videos", popular.title,
-                        .open(.providerPlaylistCategory(provider, popular.title, popular.feed)),
-                        caption: String(localized: "热门视频"))
+           let platform = provider.platform as? any PlatformExplore {
+            for shelf in platform.exploreShelves where shelf.tier != .recommended {
+                addShortcut("explore-\(shelf.feed.id)", shelf.title,
+                            .open(.providerPlaylistCategory(provider, shelf.title, shelf.feed)),
+                            caption: shelf.title)
+            }
+            addShortcut("bilibili-explore", String(localized: "其他探索"), .open(.bilibili),
+                        caption: String(localized: "更多视频内容"))
         }
         if [.netease, .qq, .kugou].contains(provider) {
             addShortcut("toplists", String(localized: "排行榜"), .open(.providerToplists(provider)),

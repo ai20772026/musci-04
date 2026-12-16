@@ -64,7 +64,8 @@ struct Coda02ExploreView: View {
                 Text(provider.name).font(Theme.Typography.sectionTitle).lineLimit(1)
                 Spacer()
             }
-            HStack(spacing: Theme.Spacing.control) {
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
+                      spacing: Theme.Spacing.control) {
                 if !playlistSlots.isEmpty {
                     browseCard(recommendationTitle, icon: "sparkles",
                                destination: recommendationDestination)
@@ -72,19 +73,28 @@ struct Coda02ExploreView: View {
                     browseCard("推荐歌单", icon: "sparkles",
                                destination: .providerPlaylistCategory(provider, "推荐歌单", .recommended))
                 }
-                if provider.rawValue == "bilibili",
-                   let platform = provider.platform as? any PlatformExplore,
-                   let popular = platform.exploreShelves.first(where: { $0.tier == .popular }) {
-                    browseCard(LocalizedStringKey(popular.title), icon: "flame.fill",
-                               destination: .providerPlaylistCategory(provider, popular.title, popular.feed))
-                } else if let platform = provider.platform as? any PlatformExplore,
-                   !platform.exploreShelves.isEmpty {
+                if provider.rawValue == "bilibili" {
+                    if let platform = provider.platform as? any PlatformExplore {
+                        ForEach(platform.exploreShelves.filter { $0.tier != .recommended },
+                                id: \.feed.id) { shelf in
+                            let icon = shelf.tier == .popular ? "flame.fill"
+                                : shelf.tier == .curated ? "chart.bar.fill" : "square.grid.2x2"
+                            browseCard(LocalizedStringKey(shelf.title), icon: icon,
+                                       destination: .providerPlaylistCategory(provider, shelf.title, shelf.feed))
+                        }
+                    }
+                    browseCard("其他歌单", icon: "music.note.list", destination: .bilibili)
+                } else {
                     browseCard("其他歌单", icon: "music.note.list",
                                destination: .providerPlaylistCategories(provider))
                 }
                 if provider.supports(.toplists) {
                     browseCard("排行榜", icon: "chart.bar",
                                destination: .providerToplists(provider))
+                }
+                if provider.supports(.topArtists) {
+                    browseCard("推荐歌手", icon: "person.2",
+                               destination: .providerRecommendedArtists(provider))
                 }
             }
         }

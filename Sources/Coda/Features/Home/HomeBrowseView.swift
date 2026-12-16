@@ -13,6 +13,8 @@ struct HomeBrowseView: View {
     }
 
     let kind: Kind
+    // CUSTOM: coda02-port
+    private let provider: MusicProvider?
     private let player = PlayerService.shared
     @State private var albums: [AlbumSummary] = []
     @State private var artists: [ArtistSummary] = []
@@ -21,6 +23,12 @@ struct HomeBrowseView: View {
     @State private var error: String?
     @State private var didLoad = false
     @State private var albumOffset = 0
+
+    // CUSTOM: coda02-port
+    init(kind: Kind, provider: MusicProvider? = nil) {
+        self.kind = kind
+        self.provider = provider
+    }
 
     var body: some View {
         ScenePreservingScrollView {
@@ -76,6 +84,15 @@ struct HomeBrowseView: View {
             .padding(.top, Theme.Layout.contentInset)
         }
         .navigationTitle(kind.title)
+        // CUSTOM: coda02-port
+        .background {
+            if let provider {
+                FlowingPalettePageBackground(
+                    palette: provider.palette,
+                    paletteKey: provider.flowingPaletteKey
+                )
+            }
+        }
         .task {
             guard !didLoad else { return }
             await loadMore()
@@ -98,7 +115,14 @@ struct HomeBrowseView: View {
                 albumOffset += page.count
                 hasMore = page.count == 60
             case .artists:
-                let result = try await MusicLibrary.topArtists()
+                let result: [ArtistSummary]
+                if let provider {
+                    result = try await MusicProviderContext.scope(provider) {
+                        try await MusicLibrary.topArtists()
+                    }
+                } else {
+                    result = try await MusicLibrary.topArtists()
+                }
                 try Task.checkCancellation()
                 artists = result
                 hasMore = false

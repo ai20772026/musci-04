@@ -156,6 +156,8 @@ enum Destination: Hashable {
     case providerPlaylistCategories(MusicProvider)
     case providerPlaylistCategory(MusicProvider, String, ExploreFeed)
     // CUSTOM: coda02-port
+    case providerRecommendedArtists(MusicProvider)
+    // CUSTOM: coda02-port
     case bilibili
     // CUSTOM: coda02-port
     #if os(iOS)
@@ -282,6 +284,9 @@ struct DestinationsModifier: ViewModifier {
             ProviderPlaylistCategoriesView(provider: provider)
         case .providerPlaylistCategory(let provider, let title, let feed):
             ProviderPlaylistCategoryView(provider: provider, title: title, feed: feed)
+        // CUSTOM: coda02-port
+        case .providerRecommendedArtists(let provider):
+            HomeBrowseView(kind: .artists, provider: provider)
         // CUSTOM: coda02-port
         case .bilibili:
             Coda02BilibiliView()

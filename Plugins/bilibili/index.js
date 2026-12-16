@@ -376,6 +376,23 @@ module.exports.activate = function (coda) {
     };
   }
 
+  async function musicRankingVideoPlaylists(limit, offset) {
+    await ensureSession();
+    const safeLimit = Math.min(50, Math.max(1, integer(limit) || 20));
+    const safeOffset = Math.max(0, integer(offset));
+    const payload = await json(API + '/x/web-interface/ranking/v2?rid=3&type=all', {
+        headers: { Referer: 'https://www.bilibili.com/' },
+    });
+    const data = payload.data || {};
+    const rows = Array.isArray(data.list) ? data.list : [];
+    const items = rows.slice(safeOffset, safeOffset + safeLimit).map(videoPlaylist).filter(Boolean);
+    return {
+        items,
+        total: rows.length,
+        hasMore: safeOffset + items.length < rows.length,
+    };
+  }
+
   function directVideoInput(value) {
     const input = text(value).trim();
     const idPattern = /^(BV[0-9a-z]{8,14})(?:\?p=(\d+))?$/i;
@@ -773,11 +790,13 @@ module.exports.activate = function (coda) {
         shelves: [
           { id: 'recommended', title: '推荐视频', tier: 'recommended' },
           { id: 'popular', title: '热门视频', tier: 'popular' },
+          { id: 'music-ranking', title: '音乐排行榜', tier: 'curated' },
         ],
         async getShelves() {
           return [
             { id: 'recommended', title: '推荐视频', tier: 'recommended' },
             { id: 'popular', title: '热门视频', tier: 'popular' },
+            { id: 'music-ranking', title: '音乐排行榜', tier: 'curated' },
           ];
         },
         async getSectionItems(sectionID, offset, limit) {
@@ -787,6 +806,9 @@ module.exports.activate = function (coda) {
           }
           if (sectionID === 'popular') {
             return popularVideoPlaylists(limit, offset);
+          }
+          if (sectionID === 'music-ranking') {
+            return musicRankingVideoPlaylists(limit, offset);
           }
           fail('not-found', '哔哩哔哩探索分类不存在');
         },

@@ -16,7 +16,7 @@ struct Coda02BilibiliView: View {
                 EmptyStateView(
                     icon: "puzzlepiece.extension",
                     title: "哔哩哔哩插件未启用",
-                    subtitle: "安装并启用哔哩哔哩插件后，可浏览推荐视频与热门视频"
+                    subtitle: "安装并启用哔哩哔哩插件后，可浏览推荐、热门视频和音乐排行榜"
                 )
                 .frame(maxWidth: .infinity, minHeight: 300)
             }
@@ -31,13 +31,14 @@ struct Coda02BilibiliView: View {
                 VStack(alignment: .leading, spacing: Theme.Spacing.control) {
                     Text(provider.name)
                         .font(Theme.Typography.cardTitle)
-                    HStack(spacing: Theme.Spacing.control) {
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
+                              spacing: Theme.Spacing.control) {
                         ForEach(shelves, id: \.feed.id) { shelf in
                             NavigationLink(value: Destination.providerPlaylistCategory(
                                 provider, shelf.title, shelf.feed
                             )) {
                                 VStack(alignment: .leading, spacing: Theme.Spacing.control) {
-                                    Image(systemName: shelf.tier == .popular ? "flame.fill" : "sparkles")
+                                    Image(systemName: exploreIcon(for: shelf.tier))
                                         .font(.system(size: 18, weight: .semibold))
                                     Text(shelf.title)
                                         .font(Theme.Typography.secondary.weight(.medium))
@@ -75,6 +76,15 @@ struct Coda02BilibiliView: View {
                 palette: provider.palette,
                 paletteKey: provider.flowingPaletteKey
             )
+        }
+    }
+
+    private func exploreIcon(for tier: ExploreTier) -> String {
+        switch tier {
+        case .recommended: "sparkles"
+        case .popular: "flame.fill"
+        case .curated: "chart.bar.fill"
+        case .styles: "square.grid.2x2"
         }
     }
 }
