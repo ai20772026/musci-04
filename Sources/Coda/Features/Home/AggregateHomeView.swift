@@ -285,7 +285,7 @@ private struct Coda02AggregateFeatureOption: View {
         Task {
             do {
                 let tracks = try await MusicProviderContext.scope(.netease) {
-                    try await NeteaseAPI.intelligenceList(songID: seed, playlistID: playlist.id)
+                    try await MusicLibrary.intelligenceList(songID: seed, playlistID: playlist.id)
                 }
                 guard !tracks.isEmpty else {
                     ToastCenter.shared.show(String(localized: "心动模式暂时不可用"))
@@ -331,6 +331,12 @@ private struct AggregateProviderFeatureCard: View {
                 id: featureID, provider: provider, headline: headline,
                 caption: caption, detail: provider.name, action: action))
         }
+        func addDiscoveryShortcut(_ id: String, _ headline: String, slotName: String,
+                                  caption: String = String(localized: "平台推荐")) {
+            let slot = HomeDiscoverySlot(slotName)
+            guard provider.homeFeedBlock(slot) != nil else { return }
+            addShortcut(id, headline, .open(.aggregate(.discovery(provider, slot))), caption: caption)
+        }
         if provider != .bodian, provider.supports(.dailySongs) {
             addShortcut("daily:\(home.id)", home.dailyTitle, .open(.aggregate(.daily(provider))),
                         caption: String(localized: "每日精选"))
@@ -348,21 +354,20 @@ private struct AggregateProviderFeatureCard: View {
             addShortcut("fm:\(home.id)", String(localized: "猜你喜欢"), .qqScene)
         case .kugou:
             addShortcut("fm:\(home.id)", String(localized: "私人漫游"), .fm(provider))
-            addShortcut("for-you", String(localized: "猜你喜欢"),
-                        .open(.aggregate(.discovery(provider, .forYou))))
+            addDiscoveryShortcut("for-you", String(localized: "猜你喜欢"), slotName: "forYou")
             addShortcut("most-collected", String(localized: "热藏"),
                         .open(.exploreCategory("热藏")), caption: String(localized: "收藏量排序"))
-            addShortcut("new-songs", String(localized: "新歌推荐"),
-                        .open(.aggregate(.discovery(provider, .newSongs))))
-            addShortcut("trending", String(localized: "大家都在听的热歌"),
-                        .open(.aggregate(.discovery(provider, .trending))))
+            addDiscoveryShortcut("new-songs", String(localized: "新歌推荐"), slotName: "newSongs")
+            addDiscoveryShortcut("trending", String(localized: "大家都在听的热歌"), slotName: "trending")
         case .bodian:
             addShortcut("fm:\(home.id)", String(localized: "AI DJ"), .fm(provider))
-            addShortcut("personal-playlists", String(localized: "心流智能推荐"),
-                        .open(.aggregate(.discovery(provider, .personalPlaylists))))
-            addShortcut("treasure-playlists", String(localized: "宝藏歌单库"),
-                        .open(.aggregate(.discovery(provider, .treasurePlaylists))))
-        case .qishui, .migu, .kuwo:
+            addDiscoveryShortcut("personal-playlists", String(localized: "心流智能推荐"),
+                                 slotName: "personalPlaylists")
+            addDiscoveryShortcut("treasure-playlists", String(localized: "宝藏歌单库"),
+                                 slotName: "treasurePlaylists")
+        case .qishui:
+            break
+        default:
             break
         }
         if [.netease, .qq, .kugou].contains(provider) {
