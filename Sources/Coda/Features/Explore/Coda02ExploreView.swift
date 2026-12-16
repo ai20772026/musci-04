@@ -20,15 +20,7 @@ struct Coda02ExploreView: View {
                 ForEach(platforms) { platform in
                     switch platform.source {
                     case .music(let provider):
-                        if provider.rawValue == "bilibili" {
-                            #if os(iOS)
-                            bilibiliSection
-                            #else
-                            EmptyView()
-                            #endif
-                        } else {
-                            providerSection(provider)
-                        }
+                        providerSection(provider)
                     case .plugin(let kind, let pluginID):
                         #if os(iOS)
                         pluginSection(name: platform.name, kind: kind, pluginID: pluginID)
@@ -53,35 +45,6 @@ struct Coda02ExploreView: View {
         .coda02PageBackgroundStyle()
     }
 
-    // CUSTOM: coda02-port
-    #if os(iOS)
-    private var bilibiliSection: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.control) {
-            HStack {
-                Text("比站").font(Theme.Typography.sectionTitle)
-                Spacer()
-            }
-            HStack(spacing: Theme.Spacing.control) {
-                browseCard("推荐歌单", icon: "sparkles",
-                           destination: .bilibiliExploreSearch("推荐歌单"))
-                browseCard("其他歌单", icon: "music.note.list",
-                           destination: .bilibiliExploreCategories)
-                browseCard("排行榜", icon: "chart.bar",
-                           destination: .bilibiliExploreSearch("音乐排行榜"))
-            }
-        }
-        .padding(Theme.Spacing.component)
-        .foregroundStyle(.white)
-        .background { Coda02BilibiliFlowingCardBackground() }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous)
-                .strokeBorder(.white.opacity(0.24), lineWidth: 0.5)
-        }
-        .accessibilityIdentifier("explore-bilibili")
-    }
-    #endif
-
     private func providerSection(_ provider: MusicProvider) -> some View {
         let playlistSlots = provider.homeDiscoverySlots.filter {
             !provider.showsSongRows($0) && $0 != .radios
@@ -94,7 +57,7 @@ struct Coda02ExploreView: View {
             recommendationDestination = .aggregate(.discovery(provider, first))
         } else {
             recommendationTitle = "推荐歌单"
-            recommendationDestination = .providerPlaylistCategories(provider)
+            recommendationDestination = .providerPlaylistCategory(provider, "推荐歌单", .recommended)
         }
         return VStack(alignment: .leading, spacing: Theme.Spacing.control) {
             HStack {
@@ -102,12 +65,22 @@ struct Coda02ExploreView: View {
                 Spacer()
             }
             HStack(spacing: Theme.Spacing.control) {
-                browseCard(recommendationTitle, icon: "sparkles",
-                           destination: recommendationDestination)
-                browseCard("其他歌单", icon: "music.note.list",
-                           destination: .providerPlaylistCategories(provider))
-                browseCard("排行榜", icon: "chart.bar",
-                           destination: .providerToplists(provider))
+                if !playlistSlots.isEmpty {
+                    browseCard(recommendationTitle, icon: "sparkles",
+                               destination: recommendationDestination)
+                } else if provider.supports(.recommendedPlaylists) {
+                    browseCard("推荐歌单", icon: "sparkles",
+                               destination: .providerPlaylistCategory(provider, "推荐歌单", .recommended))
+                }
+                if let platform = provider.platform as? any PlatformExplore,
+                   !platform.exploreShelves.isEmpty {
+                    browseCard("其他歌单", icon: "music.note.list",
+                               destination: .providerPlaylistCategories(provider))
+                }
+                if provider.supports(.toplists) {
+                    browseCard("排行榜", icon: "chart.bar",
+                               destination: .providerToplists(provider))
+                }
             }
         }
         .padding(Theme.Spacing.component)

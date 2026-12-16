@@ -154,8 +154,9 @@ enum Destination: Hashable {
     case coda02LocalFavorites, coda02LocalAlbumFavorites
     // CUSTOM: coda02-port
     case providerPlaylistCategories(MusicProvider)
+    case providerPlaylistCategory(MusicProvider, String, ExploreFeed)
     // CUSTOM: coda02-port
-    case bilibili, bilibiliExploreSearch(String?), bilibiliExploreCategories
+    case bilibili
     // CUSTOM: coda02-port
     #if os(iOS)
     case externalPluginMedia(ExternalPluginMediaReference)
@@ -279,13 +280,11 @@ struct DestinationsModifier: ViewModifier {
         // CUSTOM: coda02-port
         case .providerPlaylistCategories(let provider):
             ProviderPlaylistCategoriesView(provider: provider)
+        case .providerPlaylistCategory(let provider, let title, let feed):
+            ProviderPlaylistCategoryView(provider: provider, title: title, feed: feed)
         // CUSTOM: coda02-port
         case .bilibili:
             Coda02BilibiliView()
-        case .bilibiliExploreSearch(let query):
-            Coda02BilibiliExploreSearchView(initialQuery: query)
-        case .bilibiliExploreCategories:
-            Coda02BilibiliExploreCategoriesView()
         // CUSTOM: coda02-port
         #if os(iOS)
         case .externalPluginMedia(let reference):

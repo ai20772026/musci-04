@@ -120,6 +120,7 @@ struct AggregateLibrarySections: View {
     var sectionSpacing: CGFloat = Theme.Spacing.control
     /// The enclosing List already insets its section contents.
     var insetsHeaders = true
+    var forcePlatformShelves = false
     @AppStorage(LibraryPlaylistOrder.storageKey) private var storedOrder = ""
     @AppStorage(LibraryPlaylistLayout.storageKey) private var layout = LibraryPlaylistLayout.merged
     @State private var isReordering = false
@@ -130,6 +131,9 @@ struct AggregateLibrarySections: View {
     @State private var newPlaylistName = ""
 
     private var inset: CGFloat { insetsHeaders ? Theme.Layout.contentInset : 0 }
+    private var displayedLayout: LibraryPlaylistLayout {
+        forcePlatformShelves ? .byPlatform : layout
+    }
 
     var body: some View {
         playlistSection
@@ -144,7 +148,7 @@ struct AggregateLibrarySections: View {
             controls(count: entries.count)
                 .padding(.horizontal, inset)
             Group {
-                if layout == .byPlatform {
+                if displayedLayout == .byPlatform {
                     platformShelves(entries)
                 } else if entries.isEmpty {
                     emptyState
@@ -181,7 +185,7 @@ struct AggregateLibrarySections: View {
                                   : "「\(entry.playlist.name)」将从\(entry.provider.name)的收藏中移除。")
             }
             // Each platform's shelf says its own failure.
-            if layout == .merged { failures }
+            if displayedLayout == .merged { failures }
         }
         .accessibilityElement(children: .contain)
         .alert("新建歌单", isPresented: Binding(get: { creatingFor != nil },
@@ -421,13 +425,15 @@ struct AggregateLibrarySections: View {
     /// The order of the playlists, and whether they show as one grid or one shelf per platform.
     private func sortMenu(count: Int) -> some View {
         Menu {
-            Picker("显示方式", selection: $layout) {
-                ForEach(LibraryPlaylistLayout.allCases) { option in
-                    Label(option.title, systemImage: option.systemImage).tag(option)
+            if !forcePlatformShelves {
+                Picker("显示方式", selection: $layout) {
+                    ForEach(LibraryPlaylistLayout.allCases) { option in
+                        Label(option.title, systemImage: option.systemImage).tag(option)
+                    }
                 }
+                .pickerStyle(.inline)
+                Divider()
             }
-            .pickerStyle(.inline)
-            Divider()
             Button { isReordering = true } label: {
                 Label("调整歌单顺序…", systemImage: "arrow.up.arrow.down")
             }
@@ -445,9 +451,9 @@ struct AggregateLibrarySections: View {
             .libraryGlass(in: Capsule())
         }
         .modifier(BorderlessMenu())
-        .help("排序与显示方式")
-        .accessibilityLabel("排序与显示方式")
-        .accessibilityValue(Text(layout.title))
+        .help(forcePlatformShelves ? "调整歌单顺序" : "排序与显示方式")
+        .accessibilityLabel(forcePlatformShelves ? "调整歌单顺序" : "排序与显示方式")
+        .accessibilityValue(Text(displayedLayout.title))
     }
 
     // MARK: - States

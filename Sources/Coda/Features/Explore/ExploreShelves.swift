@@ -88,7 +88,7 @@ private struct ExploreCategoryShelf: View {
                     NavigationLink(value: Destination.playlist(item.playlist.id)) {
                         PlaylistCoverCard(playlist: item.playlist, size: cardWidth,
                                           cornerRadius: HomeLayout.coverCornerRadius, badge: item.provider) {
-                            Task { await ExplorePlayback.play(item.playlist) }
+                            Task { await ExplorePlayback.play(item.playlist, provider: item.provider) }
                         }
                     }
                     .buttonStyle(.interactiveCard)
@@ -127,7 +127,7 @@ struct ExploreCategoryView: View {
                     ForEach(Array(model.items.enumerated()), id: \.element.id) { index, item in
                         NavigationLink(value: Destination.playlist(item.playlist.id)) {
                             PlaylistCoverCard(playlist: item.playlist, badge: item.provider) {
-                                Task { await ExplorePlayback.play(item.playlist) }
+                                Task { await ExplorePlayback.play(item.playlist, provider: item.provider) }
                             }
                         }
                         .buttonStyle(.cardPress)
@@ -155,19 +155,43 @@ struct ExploreCategoryView: View {
             }
         }
         .navigationTitle(LocalizedStringKey(title))
+        .background {
+            if let provider = category.sources.first?.provider {
+                FlowingPalettePageBackground(
+                    palette: provider.palette,
+                    paletteKey: "provider-\(provider.rawValue)"
+                )
+            }
+        }
         .task { await catalog.load() }
         .task(id: ExploreCategoryModel.refreshKey(of: category)) { await model.refresh(category) }
     }
 }
 
-private enum ExplorePlayback {
+enum ExplorePlayback {
     @MainActor
-    static func play(_ playlist: PlaylistSummary) async {
+    static func play(_ playlist: PlaylistSummary, provider: MusicProvider? = nil) async {
         do {
-            let detail = try await MusicLibrary.playlistDetail(id: playlist.id)
-            var tracks = detail.playlist.tracks
-            if tracks.isEmpty {
-                tracks = try await MusicLibrary.songDetails(ids: Array(detail.playlist.trackIds.prefix(500).map(\.id))).songs
+            let tracks: [Track]
+            if let provider {
+                tracks = try await MusicProviderContext.scope(provider) {
+                    let detail = try await MusicLibrary.playlistDetail(id: playlist.id)
+                    if detail.playlist.tracks.isEmpty {
+                        return try await MusicLibrary.songDetails(
+                            ids: Array(detail.playlist.trackIds.prefix(500).map(\.id))
+                        ).songs
+                    }
+                    return detail.playlist.tracks
+                }
+            } else {
+                let detail = try await MusicLibrary.playlistDetail(id: playlist.id)
+                if detail.playlist.tracks.isEmpty {
+                    tracks = try await MusicLibrary.songDetails(
+                        ids: Array(detail.playlist.trackIds.prefix(500).map(\.id))
+                    ).songs
+                } else {
+                    tracks = detail.playlist.tracks
+                }
             }
             guard !Task.isCancelled else { return }
             PlayerService.shared.play(tracks: tracks, source: .playlist(playlist.id),

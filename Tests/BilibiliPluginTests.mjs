@@ -59,6 +59,18 @@ function makeSource() {
             ],
           }}, url.href)
         }
+        if (url.pathname === '/x/web-interface/index/top/rcmd') {
+          return response({code: 0, data: {item: [
+            {bvid: 'BV1234567890', title: '推荐多分P视频', pic: '//i/recommend.jpg',
+              videos: 2, owner: {mid: 8, name: '推荐 UP', face: '//i/owner.jpg'}},
+          ]}}, url.href)
+        }
+        if (url.pathname === '/x/web-interface/popular') {
+          return response({code: 0, data: {no_more: true, total: 1, list: [
+            {bvid: 'BVabcdefghij', title: '热门单P视频', pic: '//i/popular.jpg',
+              videos: 1, owner: {mid: 9, name: '热门 UP'}},
+          ]}}, url.href)
+        }
         if (url.pathname === '/x/space/acc/info') {
           return response({code: 0, data: {name: '测试 UP', face: '//i/avatar.jpg', sign: '简介'}}, url.href)
         }
@@ -110,4 +122,28 @@ test('creator detail includes every part of its listed videos', async () => {
   assert.equal(detail.artist.name, '测试 UP')
   assert.deepEqual(detail.songs.map((song) => song.data.cid), [101, 102])
   assert.deepEqual(detail.songs[0].data.parts.map((part) => part.data.page), [1, 2])
+})
+
+test('recommendation and explore feeds expose playable video collections', async () => {
+  const source = makeSource()
+  const recommended = await source.capabilities['recommendations@1'].getRecommendedCollections(20)
+
+  assert.equal(recommended[0].id, 'video:BV1234567890')
+  assert.equal(recommended[0].title, '推荐多分P视频')
+  assert.equal(recommended[0].trackCount, 2)
+
+  const detail = await source.capabilities['catalog@1'].getPlaylistDetail(recommended[0])
+  assert.deepEqual(detail.songs.map((song) => song.data.page), [1, 2])
+  assert.deepEqual(detail.songs.map((song) => song.data.cid), [101, 102])
+
+  const home = await source.capabilities['coda.home@1'].getHomeFeed()
+  assert.equal(home.recommendedVideos[0].id, recommended[0].id)
+  assert.equal(source.capabilities['coda.home@1'].blocks[0].slot, 'recommendedVideos')
+  assert.deepEqual(source.capabilities['coda.home@1'].modules, ['recommendedVideos'])
+
+  const shelves = await source.capabilities['explore@1'].getShelves()
+  assert.deepEqual(shelves.map((shelf) => shelf.id), ['recommended', 'popular'])
+  const popular = await source.capabilities['explore@1'].getSectionItems('popular', 0, 20)
+  assert.equal(popular.items[0].id, 'video:BVabcdefghij')
+  assert.equal(popular.hasMore, false)
 })

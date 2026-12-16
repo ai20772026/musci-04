@@ -455,7 +455,7 @@ struct MainWindow: View {
                 ZStack {
                         Theme.LikedMusic.background(colorScheme)
                         if pageBackgroundEnabled {
-                            Coda02ProfileFluidBackground(hex: pageBackgroundColorHex)
+                            Coda02AppPageFluidBackground(hex: pageBackgroundColorHex)
                         }
                 }
                 .animation(.easeInOut(duration: 0.18), value: pageBackgroundEnabled)
@@ -479,7 +479,7 @@ struct MainWindow: View {
             ZStack {
                 Theme.LikedMusic.background(colorScheme)
                 if pageBackgroundEnabled {
-                    Coda02ProfileFluidBackground(hex: pageBackgroundColorHex)
+                    Coda02AppPageFluidBackground(hex: pageBackgroundColorHex)
                 }
             }
             .animation(.easeInOut(duration: 0.18), value: pageBackgroundEnabled)

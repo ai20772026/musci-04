@@ -40,15 +40,25 @@ struct LibraryView: View {
                     Coda02LibraryLandscapeView(selection: $focusedLandscapeAlbumID)
                         .transition(.opacity)
                 } else {
-                    libraryPage
+                    libraryPage(forcePlatformShelves: isPhone && geometry.size.height >= geometry.size.width)
                         .transition(.opacity)
                 }
             }
             .animation(.easeInOut(duration: 0.32), value: showsLandscapeCarousel)
             .background {
                 if showsLandscapeCarousel {
-                    Coda02ProfileFluidBackground(palette: landscapeBackgroundPalette)
+                    GeometryReader { backgroundGeometry in
+                        FlowingPaletteArtwork(
+                            palette: landscapeBackgroundPalette,
+                            paletteKey: pageBackgroundEnabled
+                                ? "profile-\(pageBackgroundColorHex)"
+                                : "provider-\(account.provider.rawValue)",
+                            variant: 1,
+                            size: backgroundGeometry.size,
+                            isPageBackground: true
+                        )
                         .opacity(pageBackgroundEnabled ? 0.78 : 0.36)
+                    }
                 }
             }
         }
@@ -105,7 +115,7 @@ struct LibraryView: View {
         if account.provider.supports(.collectionArtists) { await account.refreshSublists(force: force) }
     }
 
-    private var libraryPage: some View {
+    private func libraryPage(forcePlatformShelves: Bool) -> some View {
         let entries = LibraryAccountEntry.enabled
         return         ProfileDetailPage(artworkBackdropURL: isPhone ? nil : entries.first?.avatarURL,
                          usesArtworkBackdrop: !isPhone,
@@ -119,7 +129,9 @@ struct LibraryView: View {
                 accountHeader
                     .padding(.horizontal, phoneLayout.contentInset)
                     .padding(.top, Theme.Spacing.component)
-                if !aggregate.providers.isEmpty { AggregateLibrarySections() }
+                if !aggregate.providers.isEmpty {
+                    AggregateLibrarySections(forcePlatformShelves: forcePlatformShelves)
+                }
                 PlayerClearanceSpacer()
             }
             .pageHeaderTopPadding(phoneLayout.contentInset)

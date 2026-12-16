@@ -5,7 +5,7 @@
     "zh-Hans": "哔哩哔哩",
     "en": "Bilibili"
   },
-  "version": "1.5.1",
+  "version": "1.6.0",
   "author": "Coda-09 plugin port",
   "description": {
     "zh-Hans": "独立 Coda 插件：哔哩哔哩视频和 UP 主搜索、分P连续播放、收藏歌单、BV/分P直达、音质选择、扫码登录与音频播放。",
@@ -34,14 +34,23 @@
         "en": "Bilibili"
       },
       "shortName": {
-        "zh-Hans": "比站",
+        "zh-Hans": "哔哩哔哩",
         "en": "Bili"
       },
       "mark": {
         "glyph": "B",
         "palette": ["#00A1D6", "#23ADE5", "#4A57A8", "#7B61FF"]
       },
-      "requires": ["search@1", "playback.audio@1", "auth@1", "library@1", "catalog@1"],
+      "requires": [
+        "search@1",
+        "playback.audio@1",
+        "auth@1",
+        "library@1",
+        "catalog@1",
+        "recommendations@1",
+        "coda.home@1",
+        "explore@1"
+      ],
       "enableNotice": {
         "zh-Hans": "搜索与播放使用哔哩哔哩公开接口；收藏歌单需要登录，部分视频需要登录或会员权限。",
         "en": "Search and playback use Bilibili's public APIs; favorite playlists and some videos require sign-in."

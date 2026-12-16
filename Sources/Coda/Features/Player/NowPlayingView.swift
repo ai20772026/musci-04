@@ -54,7 +54,7 @@ struct NowPlayingView: View {
     @ScaledMetric(relativeTo: .title3) private var iPadMetadataHeight: CGFloat = 56
     #if os(iOS)
     // Restore the last explicit lyric/artwork choice across presentations and launches.
-    @AppStorage("player.singleColumnLyricsVisible") private var showsSingleColumnLyrics = true
+    @AppStorage("player.singleColumnLyricsVisible") private var showsSingleColumnLyrics = false
     @State private var loadedArtwork = CachedImageState()
     @State private var loadedArtworkColors: ArtworkColors = .fallback
     @StateObject private var motionCover = MotionCoverModel()
@@ -779,8 +779,13 @@ struct NowPlayingView: View {
                 .accessibilityHint("上滑或点按显示歌词；左滑下一首，右滑上一首；下滑关闭播放页")
             } else {
                 artwork
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+                    .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .onTapGesture { showsSingleColumnLyrics = false }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("返回封面")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { showsSingleColumnLyrics = false }
+                    .accessibilityIdentifier("portraitSmallArtworkReturn")
             }
         }
     }

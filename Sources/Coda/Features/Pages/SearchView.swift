@@ -22,6 +22,16 @@ final class SearchViewModel: ObservableObject {
         }
     }
 
+    func supportsTab(_ tab: Tab) -> Bool {
+        switch tab {
+        case .all: return true
+        case .songs: return supports(.searchSongs)
+        case .artists: return supports(.searchArtists)
+        case .albums: return supports(.searchAlbums)
+        case .playlists: return supports(.searchPlaylists)
+        }
+    }
+
     private func searchSupported(_ keyword: String, _ type: SearchKind, _ limit: Int, _ offset: Int) async throws -> SearchPage {
         let feature: MusicServiceFeature
         switch type { case .songs: feature = .searchSongs; case .artists: feature = .searchArtists; case .albums: feature = .searchAlbums; case .playlists: feature = .searchPlaylists }
@@ -144,7 +154,7 @@ final class SearchViewModel: ObservableObject {
                 case .albums: type = .albums
                 default: type = .playlists
                 }
-                let result = try await search(trimmed, type, tab == .songs ? 100 : 50, 0)
+                let result = try await searchSupported(trimmed, type, tab == .songs ? 100 : 50, 0)
                 guard !Task.isCancelled, generation == request else { return }
                 switch tab {
                 case .songs:
@@ -320,7 +330,7 @@ final class SearchSession: ObservableObject {
         if provider.rawValue == "bilibili" {
             if let model = platforms[provider] { return model }
             let model = SearchViewModel(query: query, supports: { feature in
-                feature == .searchSongs || feature == .searchArtists
+                provider.supports(feature)
             }, search: { keyword, type, limit, offset in
                 try await AggregateSearch.request(provider, keyword, type, limit, offset)
             })
@@ -657,9 +667,7 @@ struct SearchView: View {
     private var searchablePlatforms: [AppPlatform] {
         var seenNames = Set<String>()
         return AppPlatformRegistry.all().filter { platform in
-            if let provider = platform.provider,
-               provider.rawValue != "bilibili",
-               !provider.supports(.searchSongs) { return false }
+            if let provider = platform.provider, !provider.supports(.searchSongs) { return false }
             let key = platform.name.trimmingCharacters(in: .whitespacesAndNewlines)
                 .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
             return !key.isEmpty && seenNames.insert(key).inserted
@@ -704,7 +712,7 @@ private struct BilibiliSearchTabPicker: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: Theme.Spacing.small) {
-                ForEach(BilibiliSearchCategory.allCases) { category in
+                ForEach(BilibiliSearchCategory.allCases.filter { model.supportsTab($0.tab) }) { category in
                     SearchOptionChip(title: category.rawValue, selected: model.tab == category.tab,
                                      color: selectedColor) {
                         model.tab = category.tab

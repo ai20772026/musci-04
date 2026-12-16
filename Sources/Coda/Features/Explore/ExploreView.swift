@@ -102,6 +102,12 @@ struct ProviderToplistsView: View {
             .padding(.top, Theme.Layout.contentInset)
         }
         .navigationTitle(provider.name)
+        .background {
+            FlowingPalettePageBackground(
+                palette: provider.palette,
+                paletteKey: "provider-\(provider.rawValue)"
+            )
+        }
         .panelRefresh(key: "aggregate-toplists:\(providers.map(\.rawValue).joined(separator: "|"))") { force in
             await model.loadToplists(of: providers, force: force)
         }

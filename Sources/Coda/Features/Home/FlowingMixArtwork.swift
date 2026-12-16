@@ -47,27 +47,114 @@ struct FlowingMixArtwork: View {
     private var flows: Bool { provider != .qishui }
 
     var body: some View {
-        let palette = provider.palette
+        FlowingPaletteArtwork(
+            palette: provider.palette,
+            paletteKey: "provider-\(provider.rawValue)",
+            variant: variant,
+            size: size,
+            cornerRadius: cornerRadius,
+            reduceMotionOverride: reduceMotion || !flows,
+            tabVisibilityOverride: tabVisibility
+        )
+    }
+}
+
+struct FlowingPaletteArtwork: View {
+    let palette: [Color]
+    let paletteKey: String
+    let variant: Int
+    var size = CGSize(width: FeaturedCard.width, height: FeaturedCard.height)
+    var showsBaseGradient = true
+    var isPageBackground = false
+    var cornerRadius: CGFloat = 0
+    var reduceMotionOverride: Bool?
+    var tabVisibilityOverride: TabVisibility?
+    @Environment(\.accessibilityReduceMotion) private var accessibilityReduceMotion
+    @Environment(\.tabVisibility) private var environmentTabVisibility
+
+    var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         ZStack {
-            LinearGradient(colors: [palette[1], palette[3]], startPoint: .top, endPoint: .bottom)
-                .clipShape(shape)
-            MixClouds(provider: provider, variant: variant % 2, reduceMotion: reduceMotion || !flows, cornerRadius: cornerRadius, tabVisibility: tabVisibility)
-            LinearGradient(stops: [.init(color: palette[0].opacity(0), location: 0.5), .init(color: palette[2].opacity(0.55), location: 1)],
-                           startPoint: .top, endPoint: .bottom)
-                .clipShape(shape)
+            if isPageBackground {
+                LinearGradient(colors: [palette[0], palette[1], palette[3], palette[2]],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            } else if showsBaseGradient {
+                LinearGradient(colors: [palette[1], palette[3]], startPoint: .top, endPoint: .bottom)
+                    .clipShape(shape)
+            } else {
+                palette[1].clipShape(shape)
+            }
+            MixClouds(palette: palette, paletteKey: paletteKey, variant: variant % 2,
+                      reduceMotion: reduceMotionOverride ?? accessibilityReduceMotion,
+                      cornerRadius: cornerRadius,
+                      tabVisibility: tabVisibilityOverride ?? environmentTabVisibility,
+                      isPageBackground: isPageBackground)
+            if !isPageBackground {
+                LinearGradient(stops: [.init(color: palette[0].opacity(0), location: 0.5),
+                                       .init(color: palette[2].opacity(0.55), location: 1)],
+                               startPoint: .top, endPoint: .bottom)
+                    .clipShape(shape)
+            }
         }
         .frame(width: size.width, height: size.height)
         .allowsHitTesting(false)
     }
 }
 
+struct FlowingPalettePageBackground: View {
+    let palette: [Color]
+    let paletteKey: String
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack {
+                Theme.LikedMusic.background(colorScheme)
+                FlowingPaletteArtwork(
+                    palette: palette,
+                    paletteKey: paletteKey,
+                    variant: 1,
+                    size: geometry.size,
+                    isPageBackground: true
+                )
+                .opacity(colorScheme == .dark ? 0.58 : 0.28)
+            }
+            .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+}
+
+struct Coda02AppPageFluidBackground: View {
+    let hex: String
+
+    var body: some View {
+        GeometryReader { geometry in
+            FlowingPaletteArtwork(
+                palette: ArtworkPalette.flowingColors(fromHex: hex),
+                paletteKey: "profile-\(hex)",
+                variant: 0,
+                size: geometry.size,
+                showsBaseGradient: false,
+                isPageBackground: true
+            )
+        }
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+}
+
 private struct MixClouds: PlatformViewRepresentable {
-    let provider: MusicProvider
+    let palette: [Color]
+    let paletteKey: String
     let variant: Int
     let reduceMotion: Bool
     let cornerRadius: CGFloat
     let tabVisibility: TabVisibility?
+    let isPageBackground: Bool
 
     #if os(macOS)
     func makeNSView(context: Context) -> MixCloudsView { MixCloudsView() }
@@ -78,7 +165,9 @@ private struct MixClouds: PlatformViewRepresentable {
     #endif
 
     private func update(_ view: MixCloudsView) {
-        view.update(provider: provider, variant: variant, reduceMotion: reduceMotion, cornerRadius: cornerRadius, tabVisibility: tabVisibility)
+        view.update(palette: palette, paletteKey: paletteKey, variant: variant,
+                    reduceMotion: reduceMotion, cornerRadius: cornerRadius,
+                    tabVisibility: tabVisibility, isPageBackground: isPageBackground)
     }
 }
 
@@ -96,6 +185,21 @@ private struct MixCloud {
     /// Seconds from one end of the drift to the other. Unequal axes make the
     /// path wander instead of retracing a line.
     let seconds: (x: Double, y: Double, swing: Double)
+
+    func scaledForPageBackground(_ enabled: Bool) -> MixCloud {
+        guard enabled else { return self }
+        return MixCloud(
+            color: color,
+            opacity: min(1, opacity * 1.08),
+            size: CGSize(width: size.width * 1.45, height: size.height * 1.4),
+            blur: blur * 1.35,
+            offset: offset,
+            degrees: degrees,
+            drift: CGSize(width: drift.width * 1.7, height: drift.height * 1.7),
+            swing: swing * 1.25,
+            seconds: seconds
+        )
+    }
 
     static let all: [MixCloud] = {
         let width = FeaturedCard.width, height = FeaturedCard.height
@@ -120,14 +224,15 @@ private struct MixCloud {
         CGRect(x: 0, y: 0, width: size.width + blur * 6, height: size.height + blur * 6)
     }
 
-    @MainActor private static var images: [MusicProvider: [CGImage?]] = [:]
+    @MainActor private static var images: [String: [CGImage?]] = [:]
 
     /// A quarter pixel per point is plenty for edges this soft.
     @MainActor
-    static func images(of provider: MusicProvider) -> [CGImage?] {
-        if let images = images[provider] { return images }
-        let palette = provider.palette
-        let rendered = all.map { cloud in
+    static func images(for key: String, palette: [Color], isPageBackground: Bool) -> [CGImage?] {
+        let cacheKey = "\(key)-page-\(isPageBackground)"
+        if let images = images[cacheKey] { return images }
+        if images.count >= 32 { images.removeAll() }
+        let rendered = all.map { $0.scaledForPageBackground(isPageBackground) }.map { cloud in
             let renderer = ImageRenderer(
                 content: Ellipse().fill(palette[cloud.color].opacity(cloud.opacity))
                     .frame(width: cloud.size.width, height: cloud.size.height)
@@ -136,7 +241,7 @@ private struct MixCloud {
             renderer.scale = 0.25
             return renderer.cgImage
         }
-        images[provider] = rendered
+        images[cacheKey] = rendered
         return rendered
     }
 }
@@ -144,10 +249,11 @@ private struct MixCloud {
 private final class MixCloudsView: PlatformView {
     private let canvas = CALayer()
     private var clouds: [CALayer] = []
-    private var provider: MusicProvider?
+    private var paletteKey: String?
     private var variant = 0
     private var reduceMotion = false
     private var cornerRadius: CGFloat = 0
+    private var isPageBackground = false
     private var tabVisibility: TabVisibility?
     private var tabObserver: AnyCancellable?
     private var isTabVisible: Bool { tabVisibility?.isVisible.value ?? true }
@@ -181,6 +287,8 @@ private final class MixCloudsView: PlatformView {
         #if os(macOS)
         wantsLayer = true
         #else
+        isOpaque = false
+        backgroundColor = .clear
         isUserInteractionEnabled = false
         #endif
         canvas.masksToBounds = true
@@ -218,7 +326,8 @@ private final class MixCloudsView: PlatformView {
         #endif
     }
 
-    func update(provider: MusicProvider, variant: Int, reduceMotion: Bool, cornerRadius: CGFloat, tabVisibility: TabVisibility?) {
+    func update(palette: [Color], paletteKey: String, variant: Int, reduceMotion: Bool,
+                cornerRadius: CGFloat, tabVisibility: TabVisibility?, isPageBackground: Bool) {
         if cornerRadius != self.cornerRadius {
             self.cornerRadius = cornerRadius
             let host: CALayer? = layer
@@ -227,10 +336,12 @@ private final class MixCloudsView: PlatformView {
             host?.masksToBounds = cornerRadius > 0
             updateRasterization()
         }
-        let artworkChanged = provider != self.provider || variant != self.variant
+        let artworkChanged = paletteKey != self.paletteKey || variant != self.variant
+        let layoutChanged = isPageBackground != self.isPageBackground
         let visibilityChanged = tabVisibility !== self.tabVisibility
-        guard artworkChanged || reduceMotion != self.reduceMotion || visibilityChanged else { return }
+        guard artworkChanged || layoutChanged || reduceMotion != self.reduceMotion || visibilityChanged else { return }
         self.reduceMotion = reduceMotion
+        self.isPageBackground = isPageBackground
         if visibilityChanged {
             self.tabVisibility = tabVisibility
             // The subject stores its value before sending it.
@@ -238,10 +349,10 @@ private final class MixCloudsView: PlatformView {
                 MainActor.assumeIsolated { self?.updateFlow() }
             }
         }
-        if artworkChanged {
-            self.provider = provider
+        if artworkChanged || layoutChanged {
+            self.paletteKey = paletteKey
             self.variant = variant
-            let images = MixCloud.images(of: provider)
+            let images = MixCloud.images(for: paletteKey, palette: palette, isPageBackground: isPageBackground)
             CATransaction.begin()
             CATransaction.setDisableActions(true)
             for (layer, image) in zip(clouds, images) { layer.contents = image }
@@ -290,8 +401,13 @@ private final class MixCloudsView: PlatformView {
         canvas.transform = CATransform3DMakeScale(scale, scale, 1)
         // Held clouds keep the place they were stopped at.
         if !held {
-            for (cloud, layer) in zip(MixCloud.all, clouds) {
-                layer.position = CGPoint(x: design.midX + cloud.offset.x * flip, y: design.midY + cloud.offset.y)
+            let configuration = MixCloud.all.map { $0.scaledForPageBackground(isPageBackground) }
+            for (index, (cloud, layer)) in zip(configuration, clouds).enumerated() {
+                let y = isPageBackground
+                    ? design.minY + (CGFloat(index) + 0.5) / CGFloat(clouds.count) * design.height
+                    : design.midY + cloud.offset.y
+                layer.bounds = cloud.bounds
+                layer.position = CGPoint(x: design.midX + cloud.offset.x * flip, y: y)
                 layer.transform = CATransform3DMakeRotation(cloud.degrees * flip * .pi / 180, 0, 0, 1)
             }
         }
@@ -409,14 +525,17 @@ private final class MixCloudsView: PlatformView {
         #else
         let ancestorHidden = false
         #endif
-        guard provider != nil, window != nil, !ancestorHidden, !reduceMotion, !ProcessInfo.processInfo.isLowPowerModeEnabled else {
+        guard paletteKey != nil, window != nil, !ancestorHidden, !reduceMotion, !ProcessInfo.processInfo.isLowPowerModeEnabled else {
             stopFlow()
             return
         }
+        let isScrolling = !isPageBackground && scrolling
         #if os(macOS)
-        let still = scrolling || offscreen || !isTabVisible || !MainWindowVisibility.shared.isVisible || PlayerService.shared.showNowPlaying
+        let still = isScrolling || (!isPageBackground && offscreen) || !isTabVisible
+            || !MainWindowVisibility.shared.isVisible || PlayerService.shared.showNowPlaying
         #else
-        let still = scrolling || !isTabVisible || !MainWindowVisibility.shared.isVisible || PlayerService.shared.showNowPlaying
+        let still = isScrolling || !isTabVisible
+            || !MainWindowVisibility.shared.isVisible || PlayerService.shared.showNowPlaying
         #endif
         // A card that appears mid-scroll starts anyway: holding needs its
         // animations' presentation, or the clouds would jump when it resumes.
@@ -444,9 +563,11 @@ private final class MixCloudsView: PlatformView {
         flowCommitted = false
         // Phases follow the clock: a card scrolled away and back carries on.
         // Each card has its own, so neighbours do not move in step.
-        let seed = Double((provider.flatMap { MusicProvider.allCases.firstIndex(of: $0) } ?? 0) * 2 + variant) * 3.7
+        let stableKey = paletteKey?.unicodeScalars.reduce(0) { ($0 * 31 + Int($1.value)) % 10_000 } ?? 0
+        let seed = Double(stableKey + variant) * 3.7
         let now = CACurrentMediaTime() - heldTotal + seed
-        for (index, (cloud, layer)) in zip(MixCloud.all, clouds).enumerated() {
+        let configuration = MixCloud.all.map { $0.scaledForPageBackground(isPageBackground) }
+        for (index, (cloud, layer)) in zip(configuration, clouds).enumerated() {
             let shift = Double(index) * 2.3
             add("position.x", amount: cloud.drift.width, seconds: cloud.seconds.x, phase: now + shift, to: layer)
             add("position.y", amount: cloud.drift.height, seconds: cloud.seconds.y, phase: now + shift * 1.7, to: layer)

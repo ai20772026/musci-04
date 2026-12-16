@@ -327,6 +327,55 @@ module.exports.activate = function (coda) {
     };
   }
 
+  function videoPlaylist(item) {
+    const bvid = text(item && item.bvid);
+    const title = stripHtml(item && item.title);
+    if (!bvid || !title) return null;
+    const owner = item.owner || item.upper || {};
+    return {
+      id: 'video:' + bvid,
+      title,
+      coverUrl: safeUrl(item.pic || item.cover),
+      trackCount: Math.max(1, integer(item.videos)),
+      creatorName: text(owner.name || item.author),
+      creatorAvatarUrl: safeUrl(owner.face || item.upic),
+      type: 'playlist',
+      subscribable: false,
+      data: { bvid, kind: 'video' },
+    };
+  }
+
+  async function recommendedVideoPlaylists(limit) {
+    await ensureSession();
+    const safeLimit = Math.min(20, Math.max(1, integer(limit) || 20));
+    const payload = await json(API + '/x/web-interface/index/top/rcmd?ps=' + safeLimit + '&fresh_type=3', {
+      headers: { Referer: 'https://www.bilibili.com/' },
+    });
+    const data = payload.data || {};
+    const rows = Array.isArray(data.item) ? data.item : [];
+    return rows.map(videoPlaylist).filter(Boolean);
+  }
+
+  async function popularVideoPlaylists(limit, offset) {
+    await ensureSession();
+    const safeLimit = Math.min(50, Math.max(1, integer(limit) || 20));
+    const safeOffset = Math.max(0, integer(offset));
+    const page = Math.floor(safeOffset / safeLimit) + 1;
+    const payload = await json(API + '/x/web-interface/popular?ps=' + safeLimit + '&pn=' + page, {
+      headers: { Referer: 'https://www.bilibili.com/' },
+    });
+    const data = payload.data || {};
+    const rows = Array.isArray(data.list) ? data.list : [];
+    const items = rows.map(videoPlaylist).filter(Boolean);
+    return {
+      items,
+      total: integer(data.total),
+      hasMore: data.no_more === false
+        || (data.no_more != null && integer(data.no_more) === 0)
+        || (data.no_more == null && rows.length === safeLimit),
+    };
+  }
+
   function directVideoInput(value) {
     const input = text(value).trim();
     const idPattern = /^(BV[0-9a-z]{8,14})(?:\?p=(\d+))?$/i;
@@ -663,6 +712,25 @@ module.exports.activate = function (coda) {
         },
         async getPlaylistDetail(playlist) {
           const data = playlist.data || {};
+          const bvid = text(data.bvid || text(playlist.id).replace(/^video:/, ''));
+          if (bvid && (data.kind === 'video' || text(playlist.id).startsWith('video:'))) {
+            const video = await getVideo(bvid);
+            const songs = video.pages.map((page) => videoPageSong(video, page));
+            return {
+              playlist: {
+                id: 'video:' + bvid,
+                title: video.title,
+                coverUrl: video.coverUrl,
+                trackCount: songs.length,
+                ownerId: '',
+                isOwned: false,
+                type: 'playlist',
+                data: { bvid, kind: 'video' },
+              },
+              songs,
+              isOwned: false,
+            };
+          }
           const folderID = integer(data.folderId ||
             text(playlist.id).replace(/^favfolder:/, ''));
           if (folderID <= 0) fail('not-found', '哔哩哔哩收藏夹编号无效');
@@ -683,6 +751,44 @@ module.exports.activate = function (coda) {
             songs,
             isOwned: true,
           };
+        },
+      },
+      'recommendations@1': {
+        async getRecommendedCollections(limit) {
+          return await recommendedVideoPlaylists(limit);
+        },
+      },
+      'coda.home@1': {
+        blocks: [
+          { slot: 'recommendedVideos', title: '推荐视频', layout: 'playlists' },
+        ],
+        modules: ['recommendedVideos'],
+        async getHomeFeed() {
+          return {
+            recommendedVideos: await recommendedVideoPlaylists(20),
+          };
+        },
+      },
+      'explore@1': {
+        shelves: [
+          { id: 'recommended', title: '推荐视频', tier: 'recommended' },
+          { id: 'popular', title: '热门视频', tier: 'popular' },
+        ],
+        async getShelves() {
+          return [
+            { id: 'recommended', title: '推荐视频', tier: 'recommended' },
+            { id: 'popular', title: '热门视频', tier: 'popular' },
+          ];
+        },
+        async getSectionItems(sectionID, offset, limit) {
+          if (sectionID === 'recommended') {
+            const items = integer(offset) === 0 ? await recommendedVideoPlaylists(limit) : [];
+            return { items, hasMore: false };
+          }
+          if (sectionID === 'popular') {
+            return popularVideoPlaylists(limit, offset);
+          }
+          fail('not-found', '哔哩哔哩探索分类不存在');
         },
       },
       'auth@1': {

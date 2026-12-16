@@ -1018,7 +1018,7 @@ public struct IOSMainWindow: View {
                     ZStack {
                         Theme.LikedMusic.background(resolvedColorScheme)
                         if pageBackgroundEnabled {
-                            Coda02ProfileFluidBackground(hex: pageBackgroundColorHex)
+                            Coda02AppPageFluidBackground(hex: pageBackgroundColorHex)
                         }
                     }
                     .ignoresSafeArea()
