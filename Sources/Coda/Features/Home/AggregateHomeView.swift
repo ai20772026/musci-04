@@ -640,7 +640,7 @@ struct AggregatePageView: View {
         let scenes = home?.scenes.filter { scene in
             !QishuiListeningScene.preferences.contains(where: { $0.id == scene.id })
         } ?? []
-        ScenePreservingScrollView {
+        return ScenePreservingScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.component) {
                 HStack(spacing: Theme.Spacing.control) {
                     PlatformMark(provider: page.provider, size: 32)
