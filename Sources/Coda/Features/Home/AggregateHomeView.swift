@@ -246,7 +246,7 @@ private struct Coda02AggregateFeatureOption: View {
     private var icon: String {
         switch feature.action {
         case .fm: return "waveform"
-        case .qqScene(_): return "sparkles"
+        case .qqScene: return "sparkles"
         case .qishuiScene(_): return "wand.and.stars"
         case .heartbeat: return "heart"
         case .similarArtists: return "person.2"
@@ -262,7 +262,7 @@ private struct Coda02AggregateFeatureOption: View {
 
     private var canPlay: Bool {
         switch feature.action {
-        case .fm, .qqScene(_), .qishuiScene(_), .heartbeat:
+        case .fm, .qqScene, .qishuiScene(_), .heartbeat:
             return true
         case .open(.aggregate(.daily)):
             return !feature.tracks.isEmpty
@@ -283,7 +283,7 @@ private struct Coda02AggregateFeatureOption: View {
     private func play() {
         switch feature.action {
         case .fm(let provider): player.startFM(provider: provider)
-        case .qqScene(let provider): player.startFM(provider: provider, qqScene: .guessYouLike)
+        case .qqScene: player.startFM(provider: feature.provider, qqScene: .guessYouLike)
         case .qishuiScene(let scene): player.playQishuiScene(scene)
         case .heartbeat: startHeartbeat(provider: feature.provider)
         case .similarArtists:
@@ -374,7 +374,7 @@ private struct AggregateProviderFeatureCard: View {
             case .personalFM:
                 addShortcut("fm:\(home.id)", provider.homeContinuousMixTitle, .fm(provider))
             case .guessYouLike:
-                addShortcut("fm:\(home.id)", provider.homeContinuousMixTitle, .qqScene(provider))
+                addShortcut("fm:\(home.id)", provider.homeContinuousMixTitle, .qqScene)
             case .scenes, nil:
                 break
             }

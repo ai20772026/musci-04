@@ -299,7 +299,7 @@ final class AggregateHomeModel: ObservableObject {
         case .guessYouLike:
             mixes.append(.init(id: "fm:\(home.id)", provider: provider,
                                headline: provider.homeContinuousMixTitle, caption: String(localized: "连续推荐"),
-                               detail: String(localized: "根据你的口味，一首接一首"), action: .qqScene(provider)))
+                               detail: String(localized: "根据你的口味，一首接一首"), action: .qqScene))
         case .personalFM:
             mixes.append(.init(id: "fm:\(home.id)", provider: provider,
                                headline: provider.homeContinuousMixTitle, caption: String(localized: "连续推荐"),
