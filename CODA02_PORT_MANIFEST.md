@@ -12,9 +12,9 @@
 
 | 清单项目 | Coda-09 改动位置 | 移植逻辑 |
 |---|---|---|
-| 推荐页 | `Sources/Coda/Features/Home/HomeView.swift`、`Sources/Coda/Features/Home/AggregateHomeView.swift` | 按 Coda-02 卡片样式展示每日歌曲、连续推荐及歌曲类发现入口；平台专属快捷入口须由平台声明对应能力，不展示歌单、榜单或视频 feed 卡片，Bilibili 等纯歌单/feed 平台不出现在推荐页 |
-| 探索页 | `Sources/Coda/Features/Explore/Coda02ExploreView.swift` | 按 Coda-02 结构展示平台流体卡片，卡内推荐/其他歌单/排行榜为横排三入口；推荐歌手、额外首页歌单 feed 和雷达等扩展入口沿用同一入口样式排列在后续行；Bilibili 用真实推荐/热门/音乐榜 feed，分类列表采用 Coda-02 行样式，不显示关键词搜索栏 |
-| 平台歌单分类 | `Sources/Coda/Features/Explore/ProviderPlaylistCategoriesView.swift`、`Sources/Coda/Features/Navigation.swift` | 新增平台推荐歌单及分类入口；分类列表沿用 Coda-09 平台探索目录 |
+| 推荐页 | `Sources/Coda/Features/Home/AggregateHomeView.swift`、`Sources/Coda/Features/Home/AggregateHomeModel.swift`、`Sources/Coda/Core/Storage/AggregateMode.swift` | 按已接入平台的能力声明自动生成流体平台卡片；每日歌曲、连续推荐、推荐歌曲、相似歌曲/艺人、新碟、推荐歌手和歌曲类首页 feed 可显示，歌单、榜单和视频 feed 不进入推荐页 |
+| 探索页 | `Sources/Coda/Features/Explore/Coda02ExploreView.swift`、`Sources/Coda/Features/Explore/AggregateExplore.swift` | 按已接入平台的首页歌单 feed、探索分类 tier 与排行榜能力自动生成卡片；推荐歌单、其他歌单和排行榜按平台实际提供项显示，额外歌单 feed、推荐歌手和雷达入口沿用同一卡片样式；不按平台名称硬编码、不显示关键词搜索栏 |
+| 平台歌单分类 | `Sources/Coda/Features/Explore/ProviderPlaylistCategoriesView.swift`、`Sources/Coda/Features/Navigation.swift` | 显示平台声明的探索分类和首页歌单 feed；推荐歌单能力没有探索 feed 时，通过平台推荐歌单接口加载 |
 | 搜索页 | `Sources/Coda/Features/Pages/SearchView.swift`、`Sources/Coda/Features/Coda02SearchHistory.swift` | 搜索前后始终展示聚合/单平台作用域与分类胶囊；仅在未输入时展示搜索历史，提交后只显示对应结果 |
 | 音乐库页及横屏模式 | `Sources/Coda/Features/Pages/LibraryView.swift`、`Sources/Coda/Features/Pages/Coda02LibraryLandscapeView.swift`、`Sources/Coda/Features/Shared/ProfileDetailLayout.swift` | 移植收藏专辑 3D 横屏轮播、拖拽/辅助技术切换、指示器、流体背景和手机/ iPad 横屏切换 |
 | 我的页及本地账户 | `Sources/Coda/Features/Pages/Coda02LocalAccountView.swift` | 新增本地资料卡、头像、名称、签名编辑、本地收藏入口、已登录平台展示、下载/最近播放/设置入口和本地收藏导出 |
@@ -72,7 +72,7 @@
 | 修复项 | 根因 | 成功实现逻辑 | 关键文件 | 合并注意 |
 |---|---|---|---|---|
 | 页面流体动效切页闪现/消失 | 页面根视图仍绘制不透明背景，覆盖全局流体层；嵌套页面的默认底色也会盖住自定义流体背景 | `Coda02PageBackgroundStyle` 始终将页面根视图设为透明并隐藏滚动容器背景；无自定义背景时由窗口层绘制原有纯色回退，启用流体背景时由窗口层或页面自定义背景露出；五个主页面统一应用该 modifier | `Sources/Coda/Features/Shared/Coda02PageBackgroundStyle.swift`、`Home/AggregateHomeView.swift`、`Explore/Coda02ExploreView.swift`、`Pages/SearchView.swift`、`Pages/LibraryView.swift`、`Pages/Coda02LocalAccountView.swift` | 合并时不要把页面级 `.background` 与根级流体背景同时设为不透明；保留 `CUSTOM: coda02-port` |
-| 推荐页与探索页职责混杂 | 推荐卡片混入歌单、榜单和视频 feed 入口，部分歌单 feed 只在推荐页可达；未声明能力的平台快捷入口可能触发不支持操作 | 推荐页只保留每日歌曲、连续推荐和歌曲类发现入口；平台专属快捷入口必须先检查对应平台能力；歌单类首页 feed、其他歌单、榜单、雷达歌单及视频 feed 全部集中到探索页；纯歌单/feed 平台不生成空推荐卡片，探索页仍可复用其真实 feed 数据模型 | `Sources/Coda/Features/Home/AggregateHomeView.swift`、`Sources/Coda/Features/Home/AggregateHomeModel.swift`、`Sources/Coda/Core/Storage/AggregateMode.swift`、`Sources/Coda/Features/Explore/Coda02ExploreView.swift` | 保留平台能力过滤和真实 feed 路由；推荐页不得恢复歌单类入口，也不得展示平台未声明的快捷功能 |
+| 推荐页与探索页职责混杂 | 推荐卡片混入歌单、榜单和视频 feed 入口，部分歌单 feed 只在推荐页可达；未声明能力的平台快捷入口可能触发不支持操作 | 推荐页按 capability 与歌曲 feed layout 自动显示非歌单功能；探索页按 playlist feed、ExploreShelf tier、toplists 等声明生成推荐歌单、其他歌单和榜单入口；首页额外歌单 feed 也能从“其他歌单”进入 | `Sources/Coda/Features/Home/AggregateHomeView.swift`、`Sources/Coda/Features/Home/AggregateHomeModel.swift`、`Sources/Coda/Core/Storage/AggregateMode.swift`、`Sources/Coda/Features/Explore/Coda02ExploreView.swift`、`Sources/Coda/Features/Explore/ProviderPlaylistCategoriesView.swift` | 保留能力过滤和真实 feed 路由；禁止以平台名称分支生成卡片或把歌单类功能放回推荐页 |
 | 音乐库样式未迁移 | Coda-09 缺少 Coda-02 横屏收藏专辑轮播与页面背景接入 | 新增独立 `Coda02LibraryLandscapeView`，按收藏专辑做 3D 轮播、拖拽、指示器和辅助功能切换；`LibraryView` 根据手机横屏或 iPad 横向切换，并将流体调色传给页面背景 | `Sources/Coda/Features/Pages/Coda02LibraryLandscapeView.swift`、`Pages/LibraryView.swift`、`Shared/ProfileDetailLayout.swift` | 保留 `AggregateCollections` 数据源；不要复制 Coda-02 的旧平台 API |
 | 搜索前后界面重复/分类缺失 | 分类 Picker 被放在“有搜索词”分支，搜索历史与结果分支关系不清晰 | 将作用域胶囊和分类胶囊移到查询分支之外，始终显示；只有查询为空时显示历史，查询非空时只显示对应结果；分类选择写入 `SearchViewModel.tab`，结果视图按 tab 分页加载 | `Sources/Coda/Features/Pages/SearchView.swift` | 合并时保持 `SearchViewModel` 和 `SearchSession` 的现有接口，避免把历史与结果并列渲染 |
 | Explore 标题与插件参数编译错误 | Coda-09 的 `HomeDiscoverySlot` 无 `title`，插件函数参数名不匹配 | 推荐标题通过 `provider.homeTitle(for:)` 获取；插件入口调用使用 `name:` 标签；推荐槽位通过 `provider.showsSongRows(_:)` 判断 | `Sources/Coda/Features/Explore/Coda02ExploreView.swift` | 若上游调整 home feed API，优先使用 `homeFeedBlock`/`homeTitle`，不要回退到 slot.rawValue 作为 UI 标题 |

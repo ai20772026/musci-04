@@ -552,7 +552,7 @@ struct AccountDetailsView: View {
                     Label(account.hasAuthCookie ? "启用账号后查看账户信息" : "登录后查看账户信息", systemImage: "person.crop.circle")
                         .foregroundStyle(.secondary)
                     if account.hasAuthCookie {
-                        Button("前往设置启用账号") { openDestination(.sidebar(.settings)) }
+                        Button("前往账户管理启用账号") { openDestination(.accountManagement) }
                             .buttonStyle(.borderedProminent)
                     } else {
                         Button("登录 Coda", action: openLogin.callAsFunction)

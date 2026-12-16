@@ -102,20 +102,46 @@ final class AggregateMode: ObservableObject {
     /// Browsable providers plus public feeds used by discovery pages.
     var discoveryProviders: [MusicProvider] {
         var included = Set(browsingProviders)
-        if let bilibili = MusicProvider(rawValue: "bilibili"), bilibili.isAvailable {
-            included.insert(bilibili)
+        let publicFeedProviders = order.filter { provider in
+            guard isEnabled(provider), provider.isAvailable else { return false }
+            let hasPublicHomeFeed = provider.descriptor.homeFeed.contains { !$0.requiresLogin }
+            let hasPublicExploreShelves = (provider.platform as? any PlatformExplore)?.exploreShelves.isEmpty == false
+            return hasPublicHomeFeed || hasPublicExploreShelves
         }
+        included.formUnion(publicFeedProviders)
         return order.filter(included.contains)
     }
 
     /// Platforms with non-playlist recommendations shown on the home page.
     var recommendationProviders: [MusicProvider] {
-        discoveryProviders.filter { provider in
-            provider.rawValue != "bilibili"
-                && (provider.supports(.dailySongs)
-                    || provider.homeContinuousMix != nil
-                    || provider.homeDiscoverySlots.contains { provider.showsSongRows($0) })
+        discoveryProviders.filter {
+            Self.hasNonPlaylistRecommendations($0, isSignedIn: userID(of: $0) != nil)
         }
+    }
+
+    static func hasNonPlaylistRecommendations(_ provider: MusicProvider, isSignedIn: Bool) -> Bool {
+        let hasContinuousMix: Bool
+        switch provider.homeContinuousMix {
+        case .personalFM, .guessYouLike:
+            hasContinuousMix = isSignedIn
+        case .scenes:
+            hasContinuousMix = provider.homeModules.contains(.scenes)
+                && provider.platform is any PlatformQishuiFeed
+        case nil:
+            hasContinuousMix = false
+        }
+        return (isSignedIn && provider.supports(.dailySongs))
+            || hasContinuousMix
+            || provider.supports(.recommendedSongs)
+            || (isSignedIn && provider.supports(.personalizedSuggestions))
+            || (isSignedIn && provider.supports(.intelligenceList))
+            || (isSignedIn && provider.supports(.similarArtists))
+            || provider.supports(.newAlbums)
+            || provider.supports(.topArtists)
+            || (provider.homeModules.contains(.scenes) && provider.platform is any PlatformQishuiFeed)
+            || provider.homeDiscoverySlots.contains {
+                provider.showsSongRows($0) && (isSignedIn || !provider.homeRequiresLogin($0))
+            }
     }
 
     /// Search needs no account: every platform, in the user's order.

@@ -778,6 +778,15 @@ struct SearchKindView: View {
     @StateObject private var session: SearchSession
     @ObservedObject private var mode = AggregateMode.shared
 
+    private var isBilibiliVideoSearch: Bool {
+        guard route.kind == .songs, case .platform(let provider) = route.source else { return false }
+        return provider.rawValue == "bilibili"
+    }
+
+    private var title: String {
+        isBilibiliVideoSearch ? route.query : route.kind.rawValue
+    }
+
     init(route: SearchKindRoute) {
         self.route = route
         _session = StateObject(wrappedValue: Self.makeSession(route))
@@ -803,7 +812,10 @@ struct SearchKindView: View {
             .padding(.top, Theme.Layout.contentInset)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .navigationTitle(LocalizedStringKey(route.kind.rawValue))
+        .navigationTitle(LocalizedStringKey(title))
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(isBilibiliVideoSearch ? .inline : .automatic)
+        #endif
     }
 }
 

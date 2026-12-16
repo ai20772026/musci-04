@@ -11,6 +11,13 @@ struct AggregateHomeView: View {
         AppPlatformRegistry.musicProviders(intersecting: mode.recommendationProviders)
     }
 
+    #if os(iOS)
+    private var bilibiliPlatform: MusicProvider? {
+        AppPlatformRegistry.musicProviders(intersecting: mode.discoveryProviders)
+            .first { $0.rawValue == "bilibili" }
+    }
+    #endif
+
     private var providerKey: String {
         providers.map {
             "\($0.rawValue):\(mode.isEnabled($0) ? mode.userID(of: $0) ?? "" : "")"
@@ -24,18 +31,24 @@ struct AggregateHomeView: View {
 
     var body: some View {
         let features = model.featureCards
+        #if os(iOS)
+        let bilibiliPlatform = self.bilibiliPlatform
+        #else
+        let bilibiliPlatform: MusicProvider? = nil
+        #endif
         ScenePreservingScrollView {
             // The title stays outside the lazy stack: once unloaded it could no
             // longer report that it has scrolled away.
             VStack(alignment: .leading, spacing: HomeLayout.sectionSpacing) {
                 AppTabRootTitleHeader(pageGapBelow: HomeLayout.sectionSpacing + 8)
                 LazyVStack(alignment: .leading, spacing: HomeLayout.sectionSpacing) {
-                    if providers.isEmpty {
+                    if providers.isEmpty && bilibiliPlatform == nil {
                         emptyPage
                     } else {
                         AggregateFeaturedRow(
                             features: features,
-                            homes: model.homes.filter { providers.contains($0.provider) }
+                            homes: model.homes.filter { providers.contains($0.provider) },
+                            bilibiliPlatform: bilibiliPlatform
                         )
                             .pageHeaderTopPadding(8)
                     }
@@ -67,9 +80,9 @@ struct AggregateHomeView: View {
     private var emptyPage: some View {
         VStack(spacing: Theme.Spacing.component) {
             EmptyStateView(icon: "sparkles", title: "暂无非歌单类推荐",
-                           subtitle: "歌单、榜单和视频推荐已移至探索页。启用支持个性化或每日推荐的平台后，这里会显示对应内容")
+                           subtitle: "歌单、榜单和视频推荐已移至探索页。接入支持歌曲推荐、连续推荐、新碟或推荐歌手的平台后，这里会自动显示对应功能")
             #if os(macOS)
-            Button("前往账号管理") { openDestination(.sidebar(.settings)) }
+            Button("前往账号管理") { openDestination(.accountManagement) }
                 .buttonStyle(.borderedProminent)
                 .tint(Theme.accent)
             #endif
@@ -87,10 +100,12 @@ private struct AggregateFeaturedRow: View {
     }
 
     private let groups: [ProviderFeatures]
+    private let bilibiliPlatform: MusicProvider?
     private var phoneLayout = PhonePageLayout()
 
-    init(features: [AggregateFeature], homes: [AggregateProviderHome]) {
-        groups = homes.map { home in
+    init(features: [AggregateFeature], homes: [AggregateProviderHome], bilibiliPlatform: MusicProvider?) {
+        self.bilibiliPlatform = bilibiliPlatform
+        groups = homes.filter { $0.provider != bilibiliPlatform }.map { home in
             ProviderFeatures(home: home, features: features.filter { $0.provider == home.provider })
         }
     }
@@ -104,6 +119,11 @@ private struct AggregateFeaturedRow: View {
                 ForEach(groups) { group in
                     AggregateProviderFeatureCard(home: group.home, features: group.features)
                 }
+                #if os(iOS)
+                if let bilibiliPlatform {
+                    BilibiliAggregateFeatureCard(provider: bilibiliPlatform)
+                }
+                #endif
             }
         }
         .padding(.horizontal, phoneLayout.contentInset)
@@ -111,6 +131,80 @@ private struct AggregateFeaturedRow: View {
         .accessibilityIdentifier("aggregateFeaturedRow")
     }
 }
+
+#if os(iOS)
+private struct BilibiliAggregateFeatureCard: View {
+    private struct Option: Identifiable {
+        let title: String
+        let icon: String
+        var id: String { title }
+    }
+
+    let provider: MusicProvider
+
+    private let options = [
+        Option(title: "每日音乐推荐", icon: "sun.max.fill"),
+        Option(title: "宝藏音乐推荐", icon: "sparkles"),
+        Option(title: "热门歌曲", icon: "flame.fill"),
+        Option(title: "宝藏神曲", icon: "music.note"),
+        Option(title: "音乐合集", icon: "square.stack.fill"),
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.control) {
+            Text(provider.name)
+                .font(Theme.Typography.cardTitle)
+                .lineLimit(1)
+
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())],
+                      spacing: Theme.Spacing.small) {
+                ForEach(options) { option in
+                    NavigationLink(value: Destination.searchKind(SearchKindRoute(
+                        query: option.title, kind: .songs, source: .platform(provider)
+                    ))) {
+                        VStack(alignment: .leading, spacing: Theme.Spacing.tight) {
+                            Image(systemName: option.icon)
+                                .font(.system(size: 16, weight: .semibold))
+                                .foregroundStyle(.white)
+                            Text(option.title)
+                                .font(Theme.Typography.caption.weight(.medium))
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
+                        .padding(.horizontal, Theme.Spacing.small)
+                        .background(.white.opacity(0.16),
+                                    in: RoundedRectangle(cornerRadius: Theme.Radius.standard))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: Theme.Radius.standard)
+                                .strokeBorder(.white.opacity(0.16), lineWidth: 0.5)
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: Theme.Radius.standard))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("哔哩哔哩，\(option.title)")
+                }
+            }
+        }
+        .padding(Theme.Spacing.component)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .foregroundStyle(.white)
+        .background {
+            GeometryReader { proxy in
+                MusicAccountCardBackground(style: .flowing(provider), size: proxy.size)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: Theme.Radius.cover, style: .continuous)
+                .strokeBorder(.white.opacity(0.28), lineWidth: 0.5)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("aggregate-feature-provider-bilibili")
+    }
+}
+#endif
 
 // CUSTOM: coda02-port
 private struct Coda02AggregateFeatureOption: View {
@@ -152,7 +246,7 @@ private struct Coda02AggregateFeatureOption: View {
     private var icon: String {
         switch feature.action {
         case .fm: return "waveform"
-        case .qqScene: return "sparkles"
+        case .qqScene(_): return "sparkles"
         case .qishuiScene(_): return "wand.and.stars"
         case .heartbeat: return "heart"
         case .similarArtists: return "person.2"
@@ -168,7 +262,7 @@ private struct Coda02AggregateFeatureOption: View {
 
     private var canPlay: Bool {
         switch feature.action {
-        case .fm, .qqScene, .qishuiScene(_), .heartbeat:
+        case .fm, .qqScene(_), .qishuiScene(_), .heartbeat:
             return true
         case .open(.aggregate(.daily)):
             return !feature.tracks.isEmpty
@@ -189,13 +283,13 @@ private struct Coda02AggregateFeatureOption: View {
     private func play() {
         switch feature.action {
         case .fm(let provider): player.startFM(provider: provider)
-        case .qqScene: player.startFM(provider: .qq, qqScene: .guessYouLike)
+        case .qqScene(let provider): player.startFM(provider: provider, qqScene: .guessYouLike)
         case .qishuiScene(let scene): player.playQishuiScene(scene)
-        case .heartbeat: startHeartbeat()
+        case .heartbeat: startHeartbeat(provider: feature.provider)
         case .similarArtists:
-            guard let track = player.currentTrack, track.provider == .netease,
+            guard let track = player.currentTrack, track.provider == feature.provider,
                   let artist = track.artists.first, artist.id > 0 else {
-                ToastCenter.shared.show(String(localized: "播放云村后可查看相似艺人"))
+                ToastCenter.shared.show(String(localized: "播放该平台歌曲后可查看相似艺人"))
                 return
             }
             openDestination(.artistSection(artist.id, .similar))
@@ -208,24 +302,24 @@ private struct Coda02AggregateFeatureOption: View {
         }
     }
 
-    private func startHeartbeat() {
+    private func startHeartbeat(provider: MusicProvider) {
         let mode = AggregateMode.shared
-        guard let playlist = mode.likedPlaylist(of: .netease),
-              let seed = mode.likedIDs(of: .netease).randomElement() else {
-            ToastCenter.shared.show(String(localized: "先收藏一些云村歌曲吧"))
+        guard let playlist = mode.likedPlaylist(of: provider),
+              let seed = mode.likedIDs(of: provider).randomElement() else {
+            ToastCenter.shared.show(String(localized: "先收藏一些歌曲吧"))
             return
         }
         Task {
             do {
-                let tracks = try await MusicProviderContext.scope(.netease) {
+                let tracks = try await MusicProviderContext.scope(provider) {
                     try await MusicLibrary.intelligenceList(songID: seed, playlistID: playlist.id)
                 }
                 guard !tracks.isEmpty else {
-                    ToastCenter.shared.show(String(localized: "心动模式暂时不可用"))
+                    ToastCenter.shared.show(String(localized: "智能推荐暂时不可用"))
                     return
                 }
                 player.play(tracks: tracks, source: .playlist(playlist.id), context: .heartbeat)
-                ToastCenter.shared.show(String(localized: "已开启心动模式"))
+                ToastCenter.shared.show(String(localized: "已开启智能推荐"))
             } catch {
                 ToastCenter.shared.show(error.localizedDescription)
             }
@@ -242,7 +336,7 @@ private struct AggregateProviderFeatureCard: View {
     // CUSTOM: coda02-port
     private var options: [AggregateFeature] {
         var result = features
-        if provider == .qishui {
+        if provider.homeModules.contains(.scenes), provider.platform is any PlatformQishuiFeed {
             result.removeAll {
                 if case .qishuiScene(_) = $0.action { return true }
                 return false
@@ -271,44 +365,45 @@ private struct AggregateProviderFeatureCard: View {
             guard provider.homeFeedBlock(slot) != nil, provider.showsSongRows(slot) else { return }
             addShortcut(id, headline, .open(.aggregate(.discovery(provider, slot))), caption: caption)
         }
-        if provider != .bodian, provider.supports(.dailySongs) {
+        if home.isSignedIn, provider.supports(.dailySongs) {
             addShortcut("daily:\(home.id)", home.dailyTitle, .open(.aggregate(.daily(provider))),
                         caption: String(localized: "每日精选"))
         }
-        switch provider {
-        case .netease:
-            if provider.supports(.personalFM) {
-                addShortcut("fm:\(home.id)", String(localized: "漫游"), .fm(provider))
+        if home.isSignedIn {
+            switch provider.homeContinuousMix {
+            case .personalFM:
+                addShortcut("fm:\(home.id)", provider.homeContinuousMixTitle, .fm(provider))
+            case .guessYouLike:
+                addShortcut("fm:\(home.id)", provider.homeContinuousMixTitle, .qqScene(provider))
+            case .scenes, nil:
+                break
             }
-            if provider.supports(.intelligenceList) {
-                addShortcut("heartbeat", String(localized: "心动"), .heartbeat)
-            }
-            if provider.supports(.personalizedSuggestions) {
-                addShortcut("similar:\(home.id)", String(localized: "相似歌曲"),
-                            .open(.aggregate(.liked(provider))), caption: String(localized: "根据喜爱的歌曲推荐"))
-            }
-            if provider.supports(.similarArtists) {
-                addShortcut("similar-artists", String(localized: "相似艺人"), .similarArtists,
-                            caption: String(localized: "基于当前播放"))
-            }
-        case .qq:
-            if provider.homeContinuousMix == .guessYouLike {
-                addShortcut("fm:\(home.id)", String(localized: "猜你喜欢"), .qqScene)
-            }
-        case .kugou:
-            if provider.homeContinuousMix == .personalFM {
-                addShortcut("fm:\(home.id)", String(localized: "私人漫游"), .fm(provider))
-            }
-        case .bodian:
-            if provider.homeContinuousMix == .personalFM {
-                addShortcut("fm:\(home.id)", String(localized: "AI DJ"), .fm(provider))
-            }
-        case .qishui:
-            break
-        default:
-            break
         }
-        for slot in provider.homeDiscoverySlots where provider.showsSongRows(slot) {
+        if home.isSignedIn, provider.supports(.intelligenceList) {
+            addShortcut("intelligence:\(home.id)", String(localized: "智能推荐"), .heartbeat)
+        }
+        if home.isSignedIn, provider.supports(.personalizedSuggestions) {
+            addShortcut("similar:\(home.id)", String(localized: "相似歌曲"),
+                        .open(.aggregate(.liked(provider))), caption: String(localized: "根据喜爱的歌曲推荐"))
+        }
+        if home.isSignedIn, provider.supports(.similarArtists) {
+            addShortcut("similar-artists:\(home.id)", String(localized: "相似艺人"), .similarArtists,
+                        caption: String(localized: "基于当前播放"))
+        }
+        if provider.supports(.recommendedSongs) {
+            addShortcut("recommended-songs:\(home.id)", String(localized: "推荐歌曲"),
+                        .open(.aggregate(.recommendedSongs(provider))))
+        }
+        if provider.supports(.newAlbums) {
+            addShortcut("new-albums:\(home.id)", String(localized: "新碟上架"),
+                        .open(.aggregate(.albums(provider))))
+        }
+        if provider.supports(.topArtists) {
+            addShortcut("top-artists:\(home.id)", String(localized: "推荐歌手"),
+                        .open(.aggregate(.artists(provider))))
+        }
+        for slot in provider.homeDiscoverySlots
+            where provider.showsSongRows(slot) && (home.isSignedIn || !provider.homeRequiresLogin(slot)) {
             addDiscoveryShortcut("discovery-\(slot.rawValue)", provider.homeTitle(for: slot),
                                  slotName: slot.rawValue)
         }
@@ -376,13 +471,15 @@ struct AggregateSectionHeader: View {
 }
 
 enum AggregatePage: Hashable {
-    case daily(MusicProvider), liked(MusicProvider), radars(MusicProvider), qishuiModes(MusicProvider)
+    case daily(MusicProvider), recommendedSongs(MusicProvider), liked(MusicProvider)
+    case radars(MusicProvider), qishuiModes(MusicProvider)
     case discovery(MusicProvider, HomeDiscoverySlot)
     case albums(MusicProvider), artists(MusicProvider)
 
     var provider: MusicProvider {
         switch self {
-        case .daily(let provider), .liked(let provider), .radars(let provider), .qishuiModes(let provider),
+        case .daily(let provider), .recommendedSongs(let provider), .liked(let provider),
+             .radars(let provider), .qishuiModes(let provider),
              .discovery(let provider, _),
              .albums(let provider), .artists(let provider): return provider
         }
@@ -391,6 +488,7 @@ enum AggregatePage: Hashable {
     var title: String {
         switch self {
         case .daily(let provider): return AggregateProviderHome.dailyTitle(of: provider)
+        case .recommendedSongs: return String(localized: "推荐歌曲")
         case .liked: return String(localized: "根据你喜爱的歌曲推荐")
         case .radars: return String(localized: "雷达歌单")
         case .qishuiModes: return String(localized: "其他模式")
@@ -412,6 +510,7 @@ struct AggregatePageView: View {
     private var songs: [Track]? {
         switch page {
         case .daily: return home?.daily ?? []
+        case .recommendedSongs: return home?.recommendedSongs ?? []
         case .liked: return home?.suggestions.likedTracks ?? []
         case .discovery(let provider, let slot):
             guard provider.showsSongRows(slot) else { return nil }
@@ -439,7 +538,11 @@ struct AggregatePageView: View {
         }
         .panelRefresh(key: "aggregate-page:\(page):\(home?.id ?? "")") { force in
             model.sync()
-            await home?.load(force: force)
+            if case .recommendedSongs = page {
+                await home?.loadRecommendedSongs(force: force)
+            } else {
+                await home?.load(force: force)
+            }
         }
     }
 
@@ -505,7 +608,7 @@ struct AggregatePageView: View {
                 }
                 .buttonStyle(.cardPress)
             }
-        case .daily, .liked, .qishuiModes:
+        case .daily, .recommendedSongs, .liked, .qishuiModes:
             EmptyView()
         }
     }
@@ -533,6 +636,7 @@ private struct AggregateSongsPage: View {
         guard tracks.isEmpty, let home else { return false }
         switch page {
         case .daily: return home.isLoadingDaily
+        case .recommendedSongs: return home.isLoadingRecommendedSongs
         case .liked: return home.suggestions.isLoading
         default: return home.discovery.isLoading
         }
@@ -541,6 +645,7 @@ private struct AggregateSongsPage: View {
     private var error: String? {
         switch page {
         case .daily: return home?.dailyError
+        case .recommendedSongs: return home?.recommendedSongsError
         case .liked: return home?.suggestions.likedError
         case .discovery(_, let slot):
             return home?.discovery.failedSlots.contains(slot) == true ? String(localized: "推荐加载失败，请重试") : nil
@@ -560,7 +665,15 @@ private struct AggregateSongsPage: View {
             if isLoading {
                 MusicLibraryLoadingView()
             } else if tracks.isEmpty, let error {
-                ErrorStateView(message: error) { Task { await home?.load(force: true) } }
+                ErrorStateView(message: error) {
+                    Task {
+                        if case .recommendedSongs = page {
+                            await home?.loadRecommendedSongs(force: true)
+                        } else {
+                            await home?.load(force: true)
+                        }
+                    }
+                }
                     .frame(minHeight: 300)
             } else if tracks.isEmpty {
                 EmptyStateView(icon: "music.note.list", title: "暂无推荐歌曲").frame(minHeight: 300)

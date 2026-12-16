@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Presentation state for the account section. Sheets, alerts and dialogs are
-/// hosted on the settings Form (see `MusicAccountsPresenter`): on iOS a
+/// hosted on the account-management Form (see `MusicAccountsPresenter`): on iOS a
 /// presentation attached to a Section/row is torn down when the List re-renders.
 @MainActor
 final class MusicAccountsPresentation: ObservableObject {
@@ -371,7 +371,7 @@ private struct AccountActionLabelStyle: LabelStyle {
 }
 #endif
 
-/// Apply to the settings Form, not to a Section, so presentations survive List updates.
+/// Apply to the account-management Form, not to a Section, so presentations survive List updates.
 struct MusicAccountsPresenter: ViewModifier {
     @ObservedObject var presentation: MusicAccountsPresentation
     @ObservedObject private var manager = MusicAccountManager.shared
@@ -393,6 +393,32 @@ struct MusicAccountsPresenter: ViewModifier {
                 }
                 Button("取消", role: .cancel) { presentation.pendingRemoval = nil }
             } message: { Text("移除本机保存的登录凭证，之后可以重新登录。") }
+    }
+}
+
+struct AccountManagementView: View {
+    @StateObject private var presentation = MusicAccountsPresentation()
+    #if os(iOS)
+    @State private var editMode: EditMode = .inactive
+    #endif
+
+    var body: some View {
+        Form {
+            Group {
+                MusicAccountsSection(presentation: presentation)
+            }
+            .pageFormRows()
+        }
+        .pageFormStyle()
+        .nativeTabBarScrolling()
+        #if os(iOS)
+        .environment(\.editMode, $editMode)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .navigationTitle("账户管理")
+        .modifier(MusicAccountsPresenter(presentation: presentation))
+        .onDisappear { SettingsReordering.shared.target = nil }
+        .accessibilityIdentifier("accountManagementForm")
     }
 }
 

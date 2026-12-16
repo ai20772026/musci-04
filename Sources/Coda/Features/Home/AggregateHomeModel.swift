@@ -14,10 +14,14 @@ final class AggregateProviderHome: ObservableObject, Identifiable {
     let discovery = HomeDiscoveryModel()
     let suggestions = HomeSongSuggestionsModel()
     @Published private(set) var daily: [Track] = []
+    @Published private(set) var recommendedSongs: [Track] = []
     @Published private(set) var radars: [RadarPlaylist] = []
     @Published private(set) var isLoadingDaily = false
+    @Published private(set) var isLoadingRecommendedSongs = false
     @Published private(set) var dailyError: String?
+    @Published private(set) var recommendedSongsError: String?
     private let dailyGate = PanelRefreshGate()
+    private let recommendedSongsGate = PanelRefreshGate()
     private let radarGate = PanelRefreshGate()
     @Published private(set) var albums: [AlbumSummary] = []
     @Published private(set) var artists: [ArtistSummary] = []
@@ -38,7 +42,7 @@ final class AggregateProviderHome: ObservableObject, Identifiable {
 
     var dailyTitle: String { Self.dailyTitle(of: provider) }
 
-    /// Bodian calls its daily songs 「潮趣日推」.
+    /// Reads the platform-provided title for its daily songs.
     nonisolated static func dailyTitle(of provider: MusicProvider) -> String {
         provider.homeDailyTitle
     }
@@ -87,6 +91,30 @@ final class AggregateProviderHome: ObservableObject, Identifiable {
         } catch {
             guard dailyGate.accepts(ticket) else { return }
             dailyError = error.localizedDescription
+        }
+    }
+
+    func loadRecommendedSongs(force: Bool) async {
+        await MusicProviderContext.scope(provider) {
+            guard provider.supports(.recommendedSongs) else { return }
+            let key = MusicProviderContext.shared.authenticationKey ?? ""
+            guard let ticket = recommendedSongsGate.begin(key: key, lifetime: 900, force: force) else { return }
+            isLoadingRecommendedSongs = true
+            var success = false
+            defer {
+                if recommendedSongsGate.isCurrent(ticket) { isLoadingRecommendedSongs = false }
+                recommendedSongsGate.finish(ticket, success: success)
+            }
+            do {
+                let tracks = try await MusicLibrary.recommendedSongs()
+                guard recommendedSongsGate.accepts(ticket) else { return }
+                recommendedSongs = tracks
+                recommendedSongsError = nil
+                success = true
+            } catch {
+                guard recommendedSongsGate.accepts(ticket) else { return }
+                recommendedSongsError = error.localizedDescription
+            }
         }
     }
 
@@ -253,7 +281,7 @@ final class AggregateHomeModel: ObservableObject {
     private func features(of home: AggregateProviderHome) -> [AggregateFeature] {
         let provider = home.provider
         var mixes: [AggregateFeature] = []
-        if provider != .bodian, !home.daily.isEmpty {
+        if !home.daily.isEmpty {
             mixes.append(.init(id: "daily:\(home.id)", provider: provider,
                                headline: home.dailyTitle, caption: String(localized: "专属推荐"),
                                detail: Self.artists(in: home.daily),
@@ -262,17 +290,19 @@ final class AggregateHomeModel: ObservableObject {
         // Continuous recommendations follow the account's taste.
         switch home.isSignedIn ? provider.homeContinuousMix : nil {
         case .scenes:
+            guard provider.homeModules.contains(.scenes),
+                  provider.platform is any PlatformQishuiFeed else { break }
             mixes.append(.init(id: "scene:\(home.id)", provider: provider,
-                               headline: String(localized: "汽水推荐"), caption: String(localized: "连续推荐"),
+                               headline: provider.homeContinuousMixTitle, caption: String(localized: "连续推荐"),
                                detail: String(localized: "根据你的口味，一首接一首"),
                                action: .qishuiScene(.defaultRecommendation)))
         case .guessYouLike:
             mixes.append(.init(id: "fm:\(home.id)", provider: provider,
-                               headline: String(localized: "猜你喜欢"), caption: String(localized: "连续推荐"),
-                               detail: String(localized: "根据你的口味，一首接一首"), action: .qqScene))
+                               headline: provider.homeContinuousMixTitle, caption: String(localized: "连续推荐"),
+                               detail: String(localized: "根据你的口味，一首接一首"), action: .qqScene(provider)))
         case .personalFM:
             mixes.append(.init(id: "fm:\(home.id)", provider: provider,
-                               headline: String(localized: "私人漫游"), caption: String(localized: "连续推荐"),
+                               headline: provider.homeContinuousMixTitle, caption: String(localized: "连续推荐"),
                                detail: String(localized: "根据你的口味，一首接一首"), action: .fm(provider)))
         case nil: break
         }

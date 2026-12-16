@@ -18,59 +18,67 @@ enum SettingsPage: Hashable {
     case licenses
 }
 
-/// The settings root: account management in place, everything else one level down.
+/// The settings root links to its subpages; account management lives separately.
 struct SettingsView: View {
-    @StateObject private var accountsPresentation = MusicAccountsPresentation()
-    #if os(iOS)
-    /// Edit mode for the Form, read by the account cards.
-    @State private var editMode: EditMode = .inactive
-    #endif
-
     var body: some View {
-        // The login sheet hangs off this plain container, not the Form: a sheet on
-        // the Form is rebuilt when iOS snapshots the app on the way to the
-        // background, which reset a QR login the user was scanning elsewhere.
         VStack(spacing: 0) {
             settingsForm
                 .accessibilityIdentifier("settingsForm")
         }
-        .modifier(MusicAccountsPresenter(presentation: accountsPresentation))
     }
 
     private var settingsForm: some View {
         SettingsPageForm {
-            MusicAccountsSection(presentation: accountsPresentation)
-
             Section {
-                #if os(macOS)
-                SettingsPageLink(page: .general, title: "外观", systemImage: "paintbrush")
-                SettingsPageLink(page: .shortcuts, title: "快捷键", systemImage: "keyboard")
-                #else
-                SettingsPageLink(page: .general, title: "通用", systemImage: "gearshape")
-                #endif
-                AutoMixSettingsLink()
+                SettingsOptionsCard {
+                    #if os(macOS)
+                    SettingsPageLink(page: .general, title: "外观", systemImage: "paintbrush")
+                    Divider().padding(.leading, 48)
+                    SettingsPageLink(page: .shortcuts, title: "快捷键", systemImage: "keyboard")
+                    #else
+                    SettingsPageLink(page: .general, title: "通用", systemImage: "gearshape")
+                    #endif
+                    Divider().padding(.leading, 48)
+                    AutoMixSettingsLink()
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowSeparator(.hidden)
             }
 
             Section {
-                SettingsPageLink(page: .customSources, title: "自定义源管理", systemImage: "waveform.badge.plus")
-                PluginsSettingsLink()
+                SettingsOptionsCard {
+                    SettingsPageLink(page: .customSources, title: "自定义源管理", systemImage: "waveform.badge.plus")
+                    Divider().padding(.leading, 48)
+                    PluginsSettingsLink()
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowSeparator(.hidden)
             }
 
             Section {
-                SettingsPageLink(page: .storage, title: "存储空间", systemImage: "internaldrive")
-                SyncSettingsLink()
+                SettingsOptionsCard {
+                    SettingsPageLink(page: .storage, title: "存储空间", systemImage: "internaldrive")
+                    Divider().padding(.leading, 48)
+                    SyncSettingsLink()
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowSeparator(.hidden)
             }
 
             Section {
-                SettingsPageLink(page: .runLog, title: "运行日志", systemImage: "list.bullet.rectangle")
-                SettingsPageLink(page: .about, title: "关于", systemImage: "info.circle")
+                SettingsOptionsCard {
+                    SettingsPageLink(page: .runLog, title: "运行日志", systemImage: "list.bullet.rectangle")
+                    Divider().padding(.leading, 48)
+                    SettingsPageLink(page: .about, title: "关于", systemImage: "info.circle")
+                }
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                .listRowSeparator(.hidden)
             }
         }
-        #if os(iOS)
-        .environment(\.editMode, $editMode)
-        #endif
-        // Leaving settings ends any reordering.
-        .onDisappear { SettingsReordering.shared.target = nil }
     }
 }
 
@@ -112,6 +120,8 @@ struct SettingsPageLink<Status: View>: View {
                 Spacer()
                 status.foregroundStyle(.secondary)
             }
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .pageFormNavigationRow()
     }
@@ -120,6 +130,18 @@ struct SettingsPageLink<Status: View>: View {
 extension SettingsPageLink where Status == EmptyView {
     init(page: SettingsPage, title: LocalizedStringKey, systemImage: String) {
         self.init(page: page, title: title, systemImage: systemImage) { EmptyView() }
+    }
+}
+
+private struct SettingsOptionsCard<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        VStack(spacing: 0) {
+            content
+        }
+        .padding(.horizontal, Theme.Spacing.component)
+        .background(.thinMaterial, in: RoundedRectangle(cornerRadius: Theme.Radius.large, style: .continuous))
     }
 }
 
@@ -198,6 +220,9 @@ private struct GeneralSettingsPage: View {
             Section("外观") {
                 themePicker
             }
+            Section("页面背景") {
+                FlowingPageBackgroundSettings()
+            }
             Section {
                 Toggle("桌面歌词", isOn: $settings.showDesktopLyrics)
                 if settings.showDesktopLyrics {
@@ -211,6 +236,9 @@ private struct GeneralSettingsPage: View {
         #else
         SettingsPageForm {
             Section { themePicker }
+            Section("页面背景") {
+                FlowingPageBackgroundSettings()
+            }
             Section {
                 toggle("播放页常亮", detail: "停留在播放页时屏幕不会自动锁定", isOn: $settings.keepNowPlayingAwake)
                 toggle("允许与其他应用同时播放", detail: "锁屏、控制中心与车载将不显示播放的歌曲", isOn: $settings.mixWithOtherApps)
@@ -254,6 +282,29 @@ private struct GeneralSettingsPage: View {
         .accessibilityHint(detail)
     }
     #endif
+}
+
+private struct FlowingPageBackgroundSettings: View {
+    @AppStorage(Theme.pageBackgroundEnabledKey) private var isEnabled = false
+    @AppStorage(Theme.pageBackgroundColorHexKey) private var colorHex = "EC4949"
+    @AppStorage("localProfile.pageArtworkData") private var pageArtworkData = Data()
+
+    private var color: Binding<Color> {
+        Binding(
+            get: { Theme.color(fromHex: colorHex) ?? Theme.accent },
+            set: { colorHex = Theme.hex(from: $0) }
+        )
+    }
+
+    var body: some View {
+        Toggle("启用流体页面背景", isOn: $isEnabled)
+        ColorPicker("流体背景主色", selection: color, supportsOpacity: false)
+        Text(pageArtworkData.isEmpty
+             ? "未选择“我的”页图片时，也可以直接自定义流体背景颜色。"
+             : "默认使用“我的”页图片中占比最高的颜色；也可以自定义。")
+            .font(Theme.Typography.caption)
+            .foregroundStyle(.secondary)
+    }
 }
 
 private struct AutoMixSettingsPage: View {

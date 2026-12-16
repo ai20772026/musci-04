@@ -166,7 +166,7 @@ struct Coda02LocalAccountView: View {
             HStack {
                 Text("已登录的平台").font(Theme.Typography.sectionTitle)
                 Spacer()
-                Button("管理") { openDestination(.sidebar(.account)) }
+                Button("管理") { openDestination(.accountManagement) }
                     .font(Theme.Typography.secondary)
             }
             if signedInAccounts.isEmpty {
@@ -378,8 +378,6 @@ private struct Coda02LocalProfileEditor: View {
                             pageArtworkEnabled = false
                             pageArtworkData = Data()
                             pageArtworkAccentHex = ""
-                            pageBackgroundEnabled = false
-                            pageBackgroundColorHex = "EC4949"
                         }
                     }
                 }

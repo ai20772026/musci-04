@@ -70,6 +70,34 @@ import Testing
         }
     }
 
+    @MainActor @Test func recommendationCardsAreSelectedFromDeclaredNonPlaylistFeatures() throws {
+        let playlistProvider = try #require(MusicProvider(rawValue: "test-playlist-only"))
+        let songProvider = try #require(MusicProvider(rawValue: "test-recommended-songs"))
+        let dailyProvider = try #require(MusicProvider(rawValue: "test-daily-songs"))
+        PlatformRegistry.register(StubMusicPlatform(descriptor: PlatformDescriptor(
+            provider: playlistProvider, name: "歌单平台", shortName: "歌单", palette: [0x111111],
+            endpoints: [.recommendedPlaylists: .init("stub"), .toplists: .init("stub")]
+        )))
+        PlatformRegistry.register(StubMusicPlatform(descriptor: PlatformDescriptor(
+            provider: songProvider, name: "歌曲平台", shortName: "歌曲", palette: [0x222222],
+            endpoints: [.recommendedSongs: .init("stub")]
+        )))
+        PlatformRegistry.register(StubMusicPlatform(descriptor: PlatformDescriptor(
+            provider: dailyProvider, name: "每日平台", shortName: "每日", palette: [0x333333],
+            endpoints: [.dailySongs: .init("stub")]
+        )))
+        defer {
+            PlatformRegistry.unregister(playlistProvider)
+            PlatformRegistry.unregister(songProvider)
+            PlatformRegistry.unregister(dailyProvider)
+        }
+
+        #expect(!AggregateMode.hasNonPlaylistRecommendations(playlistProvider, isSignedIn: true))
+        #expect(AggregateMode.hasNonPlaylistRecommendations(songProvider, isSignedIn: false))
+        #expect(AggregateMode.hasNonPlaylistRecommendations(dailyProvider, isSignedIn: true))
+        #expect(!AggregateMode.hasNonPlaylistRecommendations(dailyProvider, isSignedIn: false))
+    }
+
     @MainActor @Test func identifiersFindTheirPlatform() async throws {
         let api = PlatformCatalogStore.shared
         let song = ProviderSong(id: 1, name: "a", artists: "b", album: "c", coverURL: nil, duration: 1,

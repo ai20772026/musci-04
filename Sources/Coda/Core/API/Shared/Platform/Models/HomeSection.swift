@@ -107,9 +107,23 @@ enum HomeContinuousMix: Sendable, Equatable {
     case scenes
 }
 
+extension HomeContinuousMix {
+    var title: String {
+        switch self {
+        case .personalFM: String(localized: "私人漫游")
+        case .guessYouLike: String(localized: "猜你喜欢")
+        case .scenes: String(localized: "汽水推荐")
+        }
+    }
+}
+
 extension MusicProvider {
     var homeContinuousMix: HomeContinuousMix? {
         descriptor.homeContinuousMix ?? (supports(.personalFM) ? .personalFM : nil)
+    }
+
+    var homeContinuousMixTitle: String {
+        homeContinuousMix?.title ?? String(localized: "连续推荐")
     }
 }
 

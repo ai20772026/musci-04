@@ -170,7 +170,7 @@ struct LibraryView: View {
             })
         }
         extras.append(LibraryShortcut(title: String(localized: "账号管理"), icon: "person.2") {
-            openDestination(.sidebar(.account))
+            openDestination(.accountManagement)
         })
         if !aggregate.providers.isEmpty {
             extras.append(LibraryShortcut(title: String(localized: "我的收藏"), icon: "star") {

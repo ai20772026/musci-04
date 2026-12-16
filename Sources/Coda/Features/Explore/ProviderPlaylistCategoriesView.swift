@@ -4,10 +4,18 @@ import SwiftUI
 struct ProviderPlaylistCategoriesView: View {
     let provider: MusicProvider
 
+    @ObservedObject private var aggregate = AggregateMode.shared
     @ObservedObject private var catalog = ExploreCatalog.shared
 
     private var categories: [ExploreCategory] {
         ExploreCategory.all(of: [provider])
+    }
+
+    private var homePlaylistSlots: [HomeDiscoverySlot] {
+        provider.homeDiscoverySlots.filter {
+            !provider.showsSongRows($0) && $0 != .radios
+                && (aggregate.userID(of: provider) != nil || !provider.homeRequiresLogin($0))
+        }.dropFirst().map { $0 }
     }
 
     var body: some View {
@@ -38,8 +46,29 @@ struct ProviderPlaylistCategoriesView: View {
                         .padding(.horizontal, Theme.Spacing.component)
                     }
                 }
+                ForEach(homePlaylistSlots, id: \.rawValue) { slot in
+                    NavigationLink(value: Destination.aggregate(.discovery(provider, slot))) {
+                        HStack {
+                            Text(LocalizedStringKey(provider.homeTitle(for: slot)))
+                                .font(Theme.Typography.body)
+                                .foregroundStyle(.primary)
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                                .font(Theme.Typography.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.horizontal, Theme.Spacing.page)
+                        .frame(minHeight: 56)
+                        .contentShape(Rectangle())
+                        .background(.ultraThinMaterial,
+                                    in: RoundedRectangle(cornerRadius: Theme.Radius.standard,
+                                                         style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, Theme.Spacing.component)
+                }
 
-                if categories.isEmpty {
+                if categories.isEmpty && homePlaylistSlots.isEmpty {
                     EmptyStateView(icon: "music.note.list", title: "暂无其他公开歌单分类")
                         .padding(.vertical, Theme.Spacing.section)
                 }

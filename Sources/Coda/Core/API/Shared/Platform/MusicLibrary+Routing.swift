@@ -71,6 +71,10 @@ extension MusicLibrary {
         return try await capability((any PlatformRecommendedSongs).self).recommendedSongs()
     }
 
+    static func recommendedSongs() async throws -> [Track] {
+        try await capability((any PlatformRecommendedSongs).self).recommendedSongs()
+    }
+
     static func dislikeRecommendedSong(id: Int) async throws -> Track {
         try await routed(id) { try await capability((any PlatformRecommendationFeedback).self).dislikeRecommendedSong(id: id) }
     }

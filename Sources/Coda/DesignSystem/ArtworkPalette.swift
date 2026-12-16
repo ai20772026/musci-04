@@ -1,8 +1,7 @@
 import CoreGraphics
 import SwiftUI
 
-/// Dominant-color extraction for artwork-driven backgrounds
-/// (kaset's ColorExtractor approach: tiny bitmap, saturation-weighted averages).
+/// Artwork color extraction for artwork-driven backgrounds.
 struct ArtworkColors: Equatable {
     var primary: Color
     var secondary: Color
@@ -45,34 +44,12 @@ enum ArtworkPalette {
         guard value.count == 6, let rgb = UInt32(value, radix: 16) else {
             return flowingColors(fromHex: ArtworkColors.fallback.accentHex)
         }
-        let red = CGFloat((rgb >> 16) & 0xff) / 255
-        let green = CGFloat((rgb >> 8) & 0xff) / 255
-        let blue = CGFloat(rgb & 0xff) / 255
-        let maximum = max(red, max(green, blue))
-        let minimum = min(red, min(green, blue))
-        let delta = maximum - minimum
-        var hue: CGFloat = 0
-        if delta > 0 {
-            if red == maximum { hue = (green - blue) / delta }
-            else if green == maximum { hue = 2 + (blue - red) / delta }
-            else { hue = 4 + (red - green) / delta }
-            hue /= 6
-            if hue < 0 { hue += 1 }
-        }
-        let saturation = maximum == 0 ? 0 : delta / maximum
-        let brightness = maximum
-        let primary = Color(hue: hue, saturation: min(saturation * 1.15, 0.86),
-                            brightness: min(max(brightness, 0.45), 0.86))
-        let secondary = Color(hue: (hue + 0.055).truncatingRemainder(dividingBy: 1),
-                              saturation: min(saturation * 1.05, 0.82),
-                              brightness: min(max(brightness * 0.52, 0.14), 0.32))
-        let third = Color(hue: (hue + 0.12).truncatingRemainder(dividingBy: 1),
-                          saturation: min(saturation * 0.82, 0.72),
-                          brightness: min(max(brightness * 0.72, 0.22), 0.48))
-        let fourth = Color(hue: (hue + 0.2).truncatingRemainder(dividingBy: 1),
-                           saturation: min(saturation * 0.7, 0.68),
-                           brightness: min(max(brightness * 0.58, 0.18), 0.42))
-        return [primary, secondary, third, fourth]
+        let color = Color(
+            red: Double((rgb >> 16) & 0xff) / 255,
+            green: Double((rgb >> 8) & 0xff) / 255,
+            blue: Double(rgb & 0xff) / 255
+        )
+        return Array(repeating: color, count: 4)
     }
 
     private static func compute(from image: PlatformImage) -> ArtworkColors {
@@ -98,6 +75,7 @@ enum ArtworkPalette {
         context.draw(cgImage, in: CGRect(x: 0, y: 0, width: size, height: size))
 
         var samples: [(h: CGFloat, s: CGFloat, b: CGFloat, weight: CGFloat)] = []
+        var colorBuckets: [Int: Int] = [:]
         for y in 0..<size {
             for x in 0..<size {
                 let offset = (y * size + x) * bytesPerPixel
@@ -106,6 +84,10 @@ enum ArtworkPalette {
                 let b_val = CGFloat(rawData[offset + 2]) / 255.0
                 let a = CGFloat(rawData[offset + 3]) / 255.0
                 guard a > 0.1 else { continue }
+                let bucket = ((Int(rawData[offset]) >> 4) << 8)
+                    | ((Int(rawData[offset + 1]) >> 4) << 4)
+                    | (Int(rawData[offset + 2]) >> 4)
+                colorBuckets[bucket, default: 0] += 1
 
                 // Convert RGB to HSB
                 let maxC = max(r, max(g, b_val))
@@ -156,28 +138,18 @@ enum ArtworkPalette {
         let secondary = Color(hue: (hue + 0.06).truncatingRemainder(dividingBy: 1),
                               saturation: min(saturation * 1.1, 0.8),
                               brightness: min(max(brightness * 0.5, 0.12), 0.26))
-        let accentHex = Self.hexColor(hue: hue, saturation: saturation, brightness: brightness)
+        guard let accentHex = Self.dominantHex(in: colorBuckets) else { return .fallback }
         return ArtworkColors(primary: primary, secondary: secondary, accentHex: accentHex)
     }
 
-    // CUSTOM: coda02-port
-    private static func hexColor(hue: CGFloat, saturation: CGFloat, brightness: CGFloat) -> String {
-        let hue = hue * 6
-        let sector = Int(hue)
-        let fraction = hue - CGFloat(sector)
-        let p = brightness * (1 - saturation)
-        let q = brightness * (1 - saturation * fraction)
-        let t = brightness * (1 - saturation * (1 - fraction))
-        let rgb: (CGFloat, CGFloat, CGFloat)
-        switch sector % 6 {
-        case 0: rgb = (brightness, t, p)
-        case 1: rgb = (q, brightness, p)
-        case 2: rgb = (p, brightness, t)
-        case 3: rgb = (p, q, brightness)
-        case 4: rgb = (t, p, brightness)
-        default: rgb = (brightness, p, q)
-        }
-        return String(format: "%02X%02X%02X",
-                      Int(round(rgb.0 * 255)), Int(round(rgb.1 * 255)), Int(round(rgb.2 * 255)))
+    static func dominantHex(in buckets: [Int: Int]) -> String? {
+        guard let bucket = buckets.max(by: { lhs, rhs in
+            lhs.value == rhs.value ? lhs.key > rhs.key : lhs.value < rhs.value
+        })?.key else { return nil }
+        let red = ((bucket >> 8) & 0x0f) * 17
+        let green = ((bucket >> 4) & 0x0f) * 17
+        let blue = (bucket & 0x0f) * 17
+        return String(format: "%02X%02X%02X", red, green, blue)
     }
+
 }

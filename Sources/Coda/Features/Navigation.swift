@@ -164,6 +164,7 @@ enum Destination: Hashable {
     case externalPluginMedia(ExternalPluginMediaReference)
     case externalPluginBrowse(ExternalPluginBrowseReference)
     #endif
+    case accountManagement
     case settings(SettingsPage)
     case playlist(Int)
     case radarPlaylist(Int)
@@ -297,6 +298,8 @@ struct DestinationsModifier: ViewModifier {
         case .externalPluginBrowse(let reference):
             ExternalPluginBrowseView(reference: reference)
         #endif
+        case .accountManagement:
+            AccountManagementView()
         case .downloadTasks:
             DownloadTasksView()
         case .settings(let page):

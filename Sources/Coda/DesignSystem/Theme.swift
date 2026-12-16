@@ -1,5 +1,10 @@
 import QuartzCore
 import SwiftUI
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 /// Design tokens: color, radius, spacing, layout metrics.
 enum Theme {
@@ -18,6 +23,28 @@ enum Theme {
             red: Double((rgb >> 16) & 0xff) / 255,
             green: Double((rgb >> 8) & 0xff) / 255,
             blue: Double(rgb & 0xff) / 255
+        )
+    }
+
+    @MainActor
+    static func hex(from color: Color) -> String {
+        #if os(iOS)
+        let resolved = UIColor(color)
+        var red: CGFloat = 0
+        var green: CGFloat = 0
+        var blue: CGFloat = 0
+        guard resolved.getRed(&red, green: &green, blue: &blue, alpha: nil) else { return "EC4949" }
+        #elseif os(macOS)
+        guard let resolved = NSColor(color).usingColorSpace(.deviceRGB) else { return "EC4949" }
+        let red = resolved.redComponent
+        let green = resolved.greenComponent
+        let blue = resolved.blueComponent
+        #endif
+        return String(
+            format: "%02X%02X%02X",
+            Int((red * 255).rounded()),
+            Int((green * 255).rounded()),
+            Int((blue * 255).rounded())
         )
     }
 
