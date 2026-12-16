@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import CoreGraphics
+#endif
 
 /// Non-playlist recommendations of enabled platforms.
 struct AggregateHomeView: View {
@@ -587,6 +590,10 @@ enum AggregatePage: Hashable {
 struct AggregatePageView: View {
     let page: AggregatePage
     @ObservedObject private var model = AggregateHomeModel.shared
+    @State private var qishuiModeStyleSeed = Int.random(in: 0..<112)
+    #if os(macOS)
+    @State private var qishuiModeIcons: [String: CGImage] = ListeningModeIcons.cachedThumbnails ?? [:]
+    #endif
 
     private var home: AggregateProviderHome? { model.home(of: page.provider) }
 
@@ -630,6 +637,9 @@ struct AggregatePageView: View {
     }
 
     private var qishuiModes: some View {
+        let scenes = home?.scenes.filter { scene in
+            !QishuiListeningScene.preferences.contains(where: { $0.id == scene.id })
+        } ?? []
         ScenePreservingScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.component) {
                 HStack(spacing: Theme.Spacing.control) {
@@ -642,14 +652,49 @@ struct AggregatePageView: View {
                         Task { await home?.load(force: true) }
                     }
                     .padding(.horizontal, Theme.Layout.contentInset)
+                } else if scenes.isEmpty {
+                    EmptyStateView(icon: "waveform", title: "暂无其他听歌模式")
+                        .frame(minHeight: 220)
                 } else {
-                    QishuiScenesModule(scenes: home?.scenes ?? [], isLoading: home?.isLoadingScenes ?? true)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: ListeningModeCard.side))],
+                              alignment: .leading, spacing: Theme.Spacing.small) {
+                        ForEach(scenes) { scene in
+                            ListeningModeCard(
+                                title: scene.title,
+                                mode: qishuiModeStyleKey(for: scene),
+                                icon: qishuiModeIcon(for: scene.mode),
+                                status: .idle
+                            ) {
+                                PlayerService.shared.playQishuiScene(scene)
+                            }
+                        }
+                    }
                 }
                 PlayerClearanceSpacer()
             }
             .padding(.top, Theme.Layout.contentInset)
         }
         .navigationTitle(page.title)
+        #if os(macOS)
+        .task {
+            guard qishuiModeIcons.isEmpty else { return }
+            let icons = await ListeningModeIcons.loadThumbnails()
+            if !Task.isCancelled { qishuiModeIcons = icons }
+        }
+        #endif
+    }
+
+    private func qishuiModeIcon(for mode: String) -> Image {
+        #if os(macOS)
+        return ListeningModeIcons.image(for: mode, in: qishuiModeIcons)
+        #else
+        return ListeningModeIcons.image(for: mode)
+        #endif
+    }
+
+    private func qishuiModeStyleKey(for scene: QishuiListeningScene) -> String {
+        let modeHash = (scene.mode + scene.title).utf8.reduce(0) { ($0 &* 31 &+ Int($1)) & 0xFFFF }
+        return "random-\((modeHash + qishuiModeStyleSeed) % 112)"
     }
 
     private var grid: some View {

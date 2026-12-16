@@ -276,6 +276,8 @@ private struct AppNavigationBarBackground: ViewModifier {
                 }
             }
             #endif
+            .navigationTitle("")
+            .compatHiddenToolbarBackground()
             .onPreferenceChange(AppPageBackgroundKey.self) { pageBackground = $0 }
     }
 

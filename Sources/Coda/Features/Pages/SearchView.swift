@@ -371,6 +371,10 @@ struct SearchView: View {
     // CUSTOM: coda02-port
     @ObservedObject private var history = Coda02SearchHistoryStore.shared
     @EnvironmentObject private var account: AccountStore
+    #if os(iOS)
+    @ObservedObject private var musicFreePlugins = ExternalPluginRegistry.musicFree
+    @ObservedObject private var myGoPlugins = ExternalPluginRegistry.myGo
+    #endif
     @State private var searchText: String = ""
     @State private var searchKeywords: [String] = []
     @FocusState private var searchFocused: Bool
@@ -405,6 +409,10 @@ struct SearchView: View {
                                 ? String(localized: "探索")
                                 : String(localized: "搜索：\(searchText)"))
         .onChange(of: mode.searchProviders) { session.platformsChanged(to: $0) }
+        #if os(iOS)
+        .onAppear { validateScope(against: searchablePlatforms) }
+        .onChange(of: searchablePlatforms) { validateScope(against: $0) }
+        #endif
         // CUSTOM: coda02-port
         .coda02PageBackgroundStyle()
         .task(id: "\(MusicProviderContext.shared.current.rawValue):keywords:\(searchText)") {
@@ -667,12 +675,33 @@ struct SearchView: View {
     private var searchablePlatforms: [AppPlatform] {
         var seenNames = Set<String>()
         return AppPlatformRegistry.all().filter { platform in
-            if let provider = platform.provider, !provider.supports(.searchSongs) { return false }
+            if let provider = platform.provider {
+                #if os(iOS)
+                guard mode.browsingProviders.contains(provider), provider.supports(.searchSongs) else { return false }
+                #else
+                guard provider.supports(.searchSongs) else { return false }
+                #endif
+            }
             let key = platform.name.trimmingCharacters(in: .whitespacesAndNewlines)
                 .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
             return !key.isEmpty && seenNames.insert(key).inserted
         }
     }
+
+    #if os(iOS)
+    private func validateScope(against platforms: [AppPlatform]) {
+        let isAvailable: Bool
+        switch session.scope {
+        case .all:
+            return
+        case .platform(let provider):
+            isAvailable = platforms.contains { $0.provider == provider }
+        case .plugin(let kind, let id):
+            isAvailable = platforms.contains { $0.source == .plugin(kind, id) }
+        }
+        if !isAvailable { session.scope = .all }
+    }
+    #endif
 }
 
 private struct SearchTabPicker: View {
