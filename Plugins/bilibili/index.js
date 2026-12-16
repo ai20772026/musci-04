@@ -1,6 +1,11 @@
 module.exports.activate = function (coda) {
   const API = 'https://api.bilibili.com';
   const PASSPORT = 'https://passport.bilibili.com';
+  const PLAYBACK_HEADERS = {
+    Referer: 'https://www.bilibili.com/',
+    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
+    'Accept-Encoding': 'identity',
+  };
 
   function fail(code, message) {
     throw coda.sources.error(code, message);
@@ -19,6 +24,13 @@ module.exports.activate = function (coda) {
     const raw = text(value);
     if (!raw) return undefined;
     return raw.startsWith('//') ? 'https:' + raw : raw;
+  }
+
+  function backupURLs(stream) {
+    const backups = [];
+    if (Array.isArray(stream.backupUrl)) backups.push.apply(backups, stream.backupUrl);
+    if (Array.isArray(stream.backup_url)) backups.push.apply(backups, stream.backup_url);
+    return Array.from(new Set(backups.map(safeUrl).filter(Boolean)));
   }
 
   function stripHtml(value) {
@@ -266,9 +278,33 @@ module.exports.activate = function (coda) {
         id: integer(stream.id),
         codec,
         url: text(stream.baseUrl || stream.base_url),
+        backupUrls: backupURLs(stream),
         bitrate: integer(stream.bandwidth),
       };
     }).filter((stream) => stream.url && (stream.codec.indexOf('mp4a') === 0 || stream.codec === 'flac'));
+  }
+
+  async function availableStreamUrl(stream) {
+    const urls = Array.from(new Set([stream.url].concat(stream.backupUrls || []).map(safeUrl).filter(Boolean)))
+      .slice(0, 4);
+    const results = await Promise.all(urls.map(async (url, index) => {
+      if (index > 0) await new Promise((resolve) => setTimeout(resolve, index * 140));
+      try {
+        const response = await coda.net.fetch(url, {
+          headers: Object.assign({}, PLAYBACK_HEADERS, { Range: 'bytes=0-1' }),
+          timeout: 8000,
+          cookies: false,
+        });
+        return { url, status: response.status };
+      } catch (error) {
+        return { url, error: text(error && error.message) };
+      }
+    }));
+    const working = results.find((result) => result.status === 206);
+    if (working) return working.url;
+    const status = results.find((result) => typeof result.status === 'number');
+    if (status) fail('no-stream', '哔哩哔哩音频 CDN 返回 HTTP ' + status.status);
+    fail('network', '无法连接哔哩哔哩音频 CDN');
   }
 
   function qualityForAudio(stream) {
@@ -335,6 +371,7 @@ module.exports.activate = function (coda) {
           id: 0,
           codec: 'mp4',
           url: text(progressive.url),
+          backupUrls: backupURLs(progressive),
           bitrate: Math.round(integer(progressive.size) * 8000 / Math.max(1, integer(progressive.length))),
         }],
       };
@@ -445,14 +482,10 @@ module.exports.activate = function (coda) {
           if (!stream) fail('no-stream', '此视频没有可播放的音频流');
           const actualQuality = qualityForAudio(stream) || 'standard';
           const source = {
-            url: stream.url,
+            url: await availableStreamUrl(stream),
             quality: actualQuality,
             format: stream.codec === 'flac' ? 'flac' : stream.codec === 'mp4' ? 'mp4' : 'm4a',
-            headers: {
-              Referer: 'https://www.bilibili.com/',
-              'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36',
-              'Accept-Encoding': 'identity',
-            },
+            headers: PLAYBACK_HEADERS,
           };
           if (stream.bitrate > 0) source.bitrate = stream.bitrate;
           return source;

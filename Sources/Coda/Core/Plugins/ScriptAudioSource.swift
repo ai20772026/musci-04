@@ -45,8 +45,9 @@ struct ScriptAudioSource: AudioSource, @unchecked Sendable {
         }
         guard let stream = Self.stream(value) else { return nil }
         let served = value["quality"]?.string.flatMap(AudioQuality.init(rawValue:))
-        return AudioSourceStream(url: stream, quality: served, bitrate: value["bitrate"]?.int,
+        return AudioSourceStream(url: stream, quality: served,
                                  headers: Self.requestHeaders(value["headers"]) ?? [:],
+                                 bitrate: value["bitrate"]?.int,
                                  title: value["title"]?.string ?? served.map { AudioQualityOption.unifiedTitle(quality: $0) })
     }
 
@@ -108,10 +109,11 @@ struct ScriptAudioSource: AudioSource, @unchecked Sendable {
     // CUSTOM: coda02-port
     static func requestHeaders(_ value: JSONValue?) -> [String: String]? {
         guard let fields = value?.object else { return nil }
-        let headers = fields.reduce(into: [:]) { headers, field in
-            guard !field.key.isEmpty, !field.key.contains(where: { $0.isWhitespace || $0 == ":" }),
-                  let value = field.value.string, !value.contains("\r"), !value.contains("\n") else { return }
-            headers[field.key] = value
+        var headers: [String: String] = [:]
+        for (key, value) in fields {
+            guard !key.isEmpty, !key.contains(where: { $0.isWhitespace || $0 == ":" }),
+                  let value = value.string, !value.contains("\r"), !value.contains("\n") else { continue }
+            headers[key] = value
         }
         return headers.isEmpty ? nil : headers
     }
