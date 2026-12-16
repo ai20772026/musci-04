@@ -99,13 +99,23 @@ final class AggregateMode: ObservableObject {
         order.filter { isEnabled($0) && (userID(of: $0) != nil || guestProviders.contains($0)) }
     }
 
-    /// The home page also includes Bilibili's public recommendations for guests.
-    var recommendationProviders: [MusicProvider] {
+    /// Browsable providers plus public feeds used by discovery pages.
+    var discoveryProviders: [MusicProvider] {
         var included = Set(browsingProviders)
         if let bilibili = MusicProvider(rawValue: "bilibili"), bilibili.isAvailable {
             included.insert(bilibili)
         }
         return order.filter(included.contains)
+    }
+
+    /// Platforms with non-playlist recommendations shown on the home page.
+    var recommendationProviders: [MusicProvider] {
+        discoveryProviders.filter { provider in
+            provider.rawValue != "bilibili"
+                && (provider.supports(.dailySongs)
+                    || provider.homeContinuousMix != nil
+                    || provider.homeDiscoverySlots.contains { provider.showsSongRows($0) })
+        }
     }
 
     /// Search needs no account: every platform, in the user's order.

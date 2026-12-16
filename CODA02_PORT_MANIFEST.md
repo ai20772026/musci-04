@@ -12,8 +12,8 @@
 
 | 清单项目 | Coda-09 改动位置 | 移植逻辑 |
 |---|---|---|
-| 推荐页 | `Sources/Coda/Features/Home/HomeView.swift`、`Sources/Coda/Features/Home/AggregateHomeView.swift` | 按 Coda-02 原样分组展示平台推荐卡片；比站推荐入口只使用真实插件 feed，卡片和落地页不显示关键词搜索栏，也不把推荐伪装成关键词搜索 |
-| 探索页 | `Sources/Coda/Features/Explore/Coda02ExploreView.swift` | 按平台、比站和插件展示推荐、其他歌单、排行榜及平台支持时的推荐歌手；“其他歌单”分类列表采用 Coda-02 行样式，列表项按所属平台 feed 打开；比站只使用真实插件 feed，不显示关键词搜索栏 |
+| 推荐页 | `Sources/Coda/Features/Home/HomeView.swift`、`Sources/Coda/Features/Home/AggregateHomeView.swift` | 按 Coda-02 卡片样式展示每日歌曲、连续推荐及歌曲类发现入口；不展示歌单、榜单或视频 feed 卡片，Bilibili 等纯歌单/feed 平台不出现在推荐页 |
+| 探索页 | `Sources/Coda/Features/Explore/Coda02ExploreView.swift` | 按平台、比站和插件展示推荐、全部歌单类首页 feed、其他歌单、排行榜、雷达歌单及平台支持时的推荐歌手；“其他歌单”分类列表采用 Coda-02 行样式，列表项按所属平台 feed 打开；比站只使用真实插件 feed，不显示关键词搜索栏 |
 | 平台歌单分类 | `Sources/Coda/Features/Explore/ProviderPlaylistCategoriesView.swift`、`Sources/Coda/Features/Navigation.swift` | 新增平台推荐歌单及分类入口；分类列表沿用 Coda-09 平台探索目录 |
 | 搜索页 | `Sources/Coda/Features/Pages/SearchView.swift`、`Sources/Coda/Features/Coda02SearchHistory.swift` | 搜索前后始终展示聚合/单平台作用域与分类胶囊；仅在未输入时展示搜索历史，提交后只显示对应结果 |
 | 音乐库页及横屏模式 | `Sources/Coda/Features/Pages/LibraryView.swift`、`Sources/Coda/Features/Pages/Coda02LibraryLandscapeView.swift`、`Sources/Coda/Features/Shared/ProfileDetailLayout.swift` | 移植收藏专辑 3D 横屏轮播、拖拽/辅助技术切换、指示器、流体背景和手机/ iPad 横屏切换 |
@@ -27,7 +27,7 @@
 
 | 清单项目 | Coda-09 改动位置 | 移植逻辑 |
 |---|---|---|
-| 播放手势和底部控件布局 | `Sources/Coda/Features/Player/NowPlayingArtworkGesture.swift`、`Sources/Coda/Features/Player/NowPlayingView.swift`、`Sources/Coda/Features/Player/PlayerBar.swift` | 移植封面点按/上滑/下滑/左右切歌手势、缩放透明度回弹和 Coda-02 五控件底部布局，保留 Coda-09 播放引擎 |
+| 播放手势和底部控件布局 | `Sources/Coda/Features/Player/NowPlayingArtworkGesture.swift`、`Sources/Coda/Features/Player/NowPlayingView.swift`、`Sources/Coda/Features/Player/PlayerBar.swift` | 移植封面点按/上滑/下滑/左右切歌手势、缩放透明度回弹和 Coda-02 五控件底部布局，封面共享转场层限制在封面命中区域且位于播放控件下方，保留 Coda-09 播放引擎 |
 | 播放页分栏底部位置 | `Sources/Coda/Features/Player/NowPlayingView.swift`、`Sources/Coda/Features/Player/NowPlayingSplitGeometry.swift` | 完整态只保留进度条与五控件，辅助栏只保留播放模式和待播放；去除分栏音量行并按 Coda-02 间距计算封面/控件高度 |
 | 导航栏及导航栏上方播放控件 | `Sources/Coda/Features/GlassTabBar.swift`、`Sources/Coda/Features/Player/PlayerBar.swift`、`Sources/Coda/Features/IOSMainWindow.swift`、`Sources/Coda/Features/MainWindow.swift` | 保留 Coda-02 的 5 标签、滑动选择、玻璃胶囊；宽屏播放器复用胶囊式 dock 布局，封面使用共享 artwork transition source，实现进入/退出播放页缩放转场 |
 | 音乐库竖屏账号头部 | `Sources/Coda/Features/Pages/Coda02LibraryAccountHeader.swift`、`Sources/Coda/Features/Pages/LibraryView.swift` | 独立移植 Coda-02 账号头像堆叠、横向滑动/点按切换、账号名称和快捷操作；沿用 Coda-09 登录、云盘和更多菜单路由 |
@@ -72,7 +72,7 @@
 | 修复项 | 根因 | 成功实现逻辑 | 关键文件 | 合并注意 |
 |---|---|---|---|---|
 | 页面流体动效切页闪现/消失 | 页面根视图仍绘制不透明背景，覆盖全局流体层；嵌套页面的默认底色也会盖住自定义流体背景 | `Coda02PageBackgroundStyle` 始终将页面根视图设为透明并隐藏滚动容器背景；无自定义背景时由窗口层绘制原有纯色回退，启用流体背景时由窗口层或页面自定义背景露出；五个主页面统一应用该 modifier | `Sources/Coda/Features/Shared/Coda02PageBackgroundStyle.swift`、`Home/AggregateHomeView.swift`、`Explore/Coda02ExploreView.swift`、`Pages/SearchView.swift`、`Pages/LibraryView.swift`、`Pages/Coda02LocalAccountView.swift` | 合并时不要把页面级 `.background` 与根级流体背景同时设为不透明；保留 `CUSTOM: coda02-port` |
-| 推荐页结构偏离 Coda-02 | 精选区混入雷达/推荐歌单封面，并在其下额外展示歌曲、歌单、专辑和艺人栏目 | 只展示按平台分组的精选卡片及 Coda-02 风格快捷入口；精选动态内容限定为每日推荐/连续推荐；iOS 无启用平台时仍展示 B 站入口，macOS 显示平台启用提示；其他发现内容仍可从快捷入口打开 | `Sources/Coda/Features/Home/AggregateHomeView.swift`、`Sources/Coda/Features/Home/AggregateHomeModel.swift` | 保留 `AggregateSectionHeader` 供探索/排行榜页使用；不要在推荐页恢复额外内容栏目 |
+| 推荐页与探索页职责混杂 | 推荐卡片混入歌单、榜单和视频 feed 入口，部分歌单 feed 只在推荐页可达 | 推荐页只保留每日歌曲、连续推荐和歌曲类发现入口；歌单类首页 feed、其他歌单、榜单、雷达歌单及视频 feed 全部集中到探索页；纯歌单/feed 平台不生成空推荐卡片，探索页仍可复用其真实 feed 数据模型 | `Sources/Coda/Features/Home/AggregateHomeView.swift`、`Sources/Coda/Features/Home/AggregateHomeModel.swift`、`Sources/Coda/Core/Storage/AggregateMode.swift`、`Sources/Coda/Features/Explore/Coda02ExploreView.swift` | 保留平台能力过滤和真实 feed 路由；推荐页不得恢复歌单类入口 |
 | 音乐库样式未迁移 | Coda-09 缺少 Coda-02 横屏收藏专辑轮播与页面背景接入 | 新增独立 `Coda02LibraryLandscapeView`，按收藏专辑做 3D 轮播、拖拽、指示器和辅助功能切换；`LibraryView` 根据手机横屏或 iPad 横向切换，并将流体调色传给页面背景 | `Sources/Coda/Features/Pages/Coda02LibraryLandscapeView.swift`、`Pages/LibraryView.swift`、`Shared/ProfileDetailLayout.swift` | 保留 `AggregateCollections` 数据源；不要复制 Coda-02 的旧平台 API |
 | 搜索前后界面重复/分类缺失 | 分类 Picker 被放在“有搜索词”分支，搜索历史与结果分支关系不清晰 | 将作用域胶囊和分类胶囊移到查询分支之外，始终显示；只有查询为空时显示历史，查询非空时只显示对应结果；分类选择写入 `SearchViewModel.tab`，结果视图按 tab 分页加载 | `Sources/Coda/Features/Pages/SearchView.swift` | 合并时保持 `SearchViewModel` 和 `SearchSession` 的现有接口，避免把历史与结果并列渲染 |
 | Explore 标题与插件参数编译错误 | Coda-09 的 `HomeDiscoverySlot` 无 `title`，插件函数参数名不匹配 | 推荐标题通过 `provider.homeTitle(for:)` 获取；插件入口调用使用 `name:` 标签；推荐槽位通过 `provider.showsSongRows(_:)` 判断 | `Sources/Coda/Features/Explore/Coda02ExploreView.swift` | 若上游调整 home feed API，优先使用 `homeFeedBlock`/`homeTitle`，不要回退到 slot.rawValue 作为 UI 标题 |

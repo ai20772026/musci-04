@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Recommendations of enabled platforms, plus Bilibili's public feed.
+/// Non-playlist recommendations of enabled platforms.
 struct AggregateHomeView: View {
     private var phoneLayout = PhonePageLayout()
     @Environment(\.openDestination) private var openDestination
@@ -31,13 +31,12 @@ struct AggregateHomeView: View {
                 AppTabRootTitleHeader(pageGapBelow: HomeLayout.sectionSpacing + 8)
                 LazyVStack(alignment: .leading, spacing: HomeLayout.sectionSpacing) {
                     if providers.isEmpty {
-                        #if os(iOS)
-                        AggregateFeaturedRow(features: features, homes: model.homes)
-                        #else
                         emptyPage
-                        #endif
                     } else {
-                        AggregateFeaturedRow(features: features, homes: model.homes)
+                        AggregateFeaturedRow(
+                            features: features,
+                            homes: model.homes.filter { providers.contains($0.provider) }
+                        )
                             .pageHeaderTopPadding(8)
                     }
                     PlayerClearanceSpacer()
@@ -53,9 +52,11 @@ struct AggregateHomeView: View {
         .coda02PageBackgroundStyle()
         .appTabRootNavigationTitle(String(localized: "推荐"))
         .task(id: likedKey) {
-            for home in model.homes { await home.loadSuggestions(force: false) }
+            for home in model.homes where providers.contains(home.provider) {
+                await home.loadSuggestions(force: false)
+            }
         }
-        .onChange(of: mode.recommendationProviders) { _ in model.sync() }
+        .onChange(of: mode.discoveryProviders) { _ in model.sync() }
         .panelRefresh(key: "aggregate-home:\(providerKey)") { force in
             async let library: Void = mode.refresh(force: force)
             await model.load(force: force)
@@ -65,8 +66,8 @@ struct AggregateHomeView: View {
 
     private var emptyPage: some View {
         VStack(spacing: Theme.Spacing.component) {
-            EmptyStateView(icon: "square.stack.3d.up.slash", title: "还没有启用的平台",
-                           subtitle: "在账号管理中启用平台后，这里会展示它的推荐；未登录的平台以游客身份浏览")
+            EmptyStateView(icon: "sparkles", title: "暂无非歌单类推荐",
+                           subtitle: "歌单、榜单和视频推荐已移至探索页。启用支持个性化或每日推荐的平台后，这里会显示对应内容")
             #if os(macOS)
             Button("前往账号管理") { openDestination(.sidebar(.settings)) }
                 .buttonStyle(.borderedProminent)
@@ -266,7 +267,7 @@ private struct AggregateProviderFeatureCard: View {
         func addDiscoveryShortcut(_ id: String, _ headline: String, slotName: String,
                                   caption: String = String(localized: "平台推荐")) {
             let slot = HomeDiscoverySlot(slotName)
-            guard provider.homeFeedBlock(slot) != nil else { return }
+            guard provider.homeFeedBlock(slot) != nil, provider.showsSongRows(slot) else { return }
             addShortcut(id, headline, .open(.aggregate(.discovery(provider, slot))), caption: caption)
         }
         if provider != .bodian, provider.supports(.dailySongs) {
@@ -277,7 +278,6 @@ private struct AggregateProviderFeatureCard: View {
         case .netease:
             addShortcut("fm:\(home.id)", String(localized: "漫游"), .fm(provider))
             addShortcut("heartbeat", String(localized: "心动"), .heartbeat)
-            addShortcut("radars", String(localized: "雷达歌单"), .open(.aggregate(.radars(provider))))
             addShortcut("similar:\(home.id)", String(localized: "相似歌曲"),
                         .open(.aggregate(.liked(provider))), caption: String(localized: "根据喜爱的歌曲推荐"))
             addShortcut("similar-artists", String(localized: "相似艺人"), .similarArtists,
@@ -286,39 +286,16 @@ private struct AggregateProviderFeatureCard: View {
             addShortcut("fm:\(home.id)", String(localized: "猜你喜欢"), .qqScene)
         case .kugou:
             addShortcut("fm:\(home.id)", String(localized: "私人漫游"), .fm(provider))
-            addDiscoveryShortcut("for-you", String(localized: "猜你喜欢"), slotName: "forYou")
-            addShortcut("most-collected", String(localized: "热藏"),
-                        .open(.exploreCategory("热藏")), caption: String(localized: "收藏量排序"))
-            addDiscoveryShortcut("new-songs", String(localized: "新歌推荐"), slotName: "newSongs")
-            addDiscoveryShortcut("trending", String(localized: "大家都在听的热歌"), slotName: "trending")
         case .bodian:
             addShortcut("fm:\(home.id)", String(localized: "AI DJ"), .fm(provider))
-            addDiscoveryShortcut("personal-playlists", String(localized: "心流智能推荐"),
-                                 slotName: "personalPlaylists")
-            addDiscoveryShortcut("treasure-playlists", String(localized: "宝藏歌单库"),
-                                 slotName: "treasurePlaylists")
         case .qishui:
             break
         default:
             break
         }
-        for slot in provider.homeDiscoverySlots where !provider.showsSongRows(slot) {
+        for slot in provider.homeDiscoverySlots where provider.showsSongRows(slot) {
             addDiscoveryShortcut("discovery-\(slot.rawValue)", provider.homeTitle(for: slot),
                                  slotName: slot.rawValue)
-        }
-        if provider.rawValue == "bilibili",
-           let platform = provider.platform as? any PlatformExplore {
-            for shelf in platform.exploreShelves where shelf.tier != .recommended {
-                addShortcut("explore-\(shelf.feed.id)", shelf.title,
-                            .open(.providerPlaylistCategory(provider, shelf.title, shelf.feed)),
-                            caption: shelf.title)
-            }
-            addShortcut("bilibili-explore", String(localized: "其他探索"), .open(.bilibili),
-                        caption: String(localized: "更多视频内容"))
-        }
-        if [.netease, .qq, .kugou].contains(provider) {
-            addShortcut("toplists", String(localized: "排行榜"), .open(.providerToplists(provider)),
-                        caption: String(localized: "音乐榜单"))
         }
         return result
     }

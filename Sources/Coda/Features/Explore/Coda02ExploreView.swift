@@ -47,7 +47,7 @@ struct Coda02ExploreView: View {
 
     private func providerSection(_ provider: MusicProvider) -> some View {
         let playlistSlots = provider.homeDiscoverySlots.filter {
-            !provider.showsSongRows($0) && $0 != .radios
+            !provider.showsSongRows($0)
         }
         let recommendationTitle: LocalizedStringKey
         let recommendationDestination: Destination
@@ -69,6 +69,11 @@ struct Coda02ExploreView: View {
                 if !playlistSlots.isEmpty {
                     browseCard(recommendationTitle, icon: "sparkles",
                                destination: recommendationDestination)
+                    ForEach(Array(playlistSlots.dropFirst()), id: \.rawValue) { slot in
+                        browseCard(LocalizedStringKey(provider.homeTitle(for: slot)),
+                                   icon: "square.grid.2x2",
+                                   destination: .aggregate(.discovery(provider, slot)))
+                    }
                 } else if provider.supports(.recommendedPlaylists) {
                     browseCard("推荐歌单", icon: "sparkles",
                                destination: .providerPlaylistCategory(provider, "推荐歌单", .recommended))
@@ -91,6 +96,14 @@ struct Coda02ExploreView: View {
                 if provider.supports(.toplists) {
                     browseCard("排行榜", icon: "chart.bar",
                                destination: .providerToplists(provider))
+                }
+                if provider.supports(.radarPlaylists), aggregate.userID(of: provider) != nil {
+                    browseCard("雷达歌单", icon: "dot.radiowaves.left.and.right",
+                               destination: .aggregate(.radars(provider)))
+                }
+                if provider == .kugou {
+                    browseCard("热藏", icon: "flame",
+                               destination: .exploreCategory("热藏"))
                 }
                 if provider.supports(.topArtists) {
                     browseCard("推荐歌手", icon: "person.2",

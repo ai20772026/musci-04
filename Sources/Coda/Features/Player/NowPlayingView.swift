@@ -610,6 +610,10 @@ struct NowPlayingView: View {
                 .animation(reducePlayerMotion ? nil : PortraitPageMotion.smooth(
                     duration: showsArtwork ? 0.22 : 0.24).delay(showsArtwork ? 0.07 : 0), value: showsArtwork)
 
+            // Bound the moving cover's hit target and keep controls above it.
+            portraitSharedArtwork(expanded: showsArtwork, headerLeading: (width - contentWidth) / 2)
+                .zIndex(1)
+
             // One controls tree remains in place for both content presentations.
             Group {
                 if showsFullControls {
@@ -621,6 +625,7 @@ struct NowPlayingView: View {
                                                       usesCoda02Layout: true).utilityHeight)
                 }
             }
+            .zIndex(2)
             .background {
                 GeometryReader { controls in
                     Color.clear.preference(key: PortraitControlsHeightKey.self, value: controls.size.height)
@@ -635,9 +640,6 @@ struct NowPlayingView: View {
                 .hidden()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
-        }
-        .overlay {
-            portraitSharedArtwork(expanded: showsArtwork, headerLeading: (width - contentWidth) / 2)
         }
         .coordinateSpace(name: "NowPlayingPortraitArtwork")
         .onPreferenceChange(PortraitArtworkFrameKey.self) { frame in
@@ -753,7 +755,6 @@ struct NowPlayingView: View {
                 image: artworkImage, isArtworkPage: expanded, isPlaying: player.isPlaying
             )
                 .frame(width: displayedFrame.width, height: displayedFrame.height)
-                .position(x: displayedFrame.midX, y: displayedFrame.midY)
                 .animation(PortraitPageMotion.artwork(reduced: reducePlayerMotion), value: expanded)
                 .animation(reducePlayerMotion ? nil : PortraitPageMotion.smooth(duration: 0.48),
                            value: player.isPlaying)
@@ -775,12 +776,15 @@ struct NowPlayingView: View {
                 ) {
                     artwork
                 }
+                .frame(width: displayedFrame.width, height: displayedFrame.height)
+                .position(x: displayedFrame.midX, y: displayedFrame.midY)
                 .accessibilityLabel("切换封面与歌词")
                 .accessibilityHint("上滑或点按显示歌词；左滑下一首，右滑上一首；下滑关闭播放页")
             } else {
                 artwork
                     .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .onTapGesture { showsSingleColumnLyrics = false }
+                    .position(x: displayedFrame.midX, y: displayedFrame.midY)
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("返回封面")
                     .accessibilityAddTraits(.isButton)
