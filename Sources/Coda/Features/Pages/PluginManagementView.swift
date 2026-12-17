@@ -139,6 +139,7 @@ struct PluginManagementView: View {
             }
         }
         .pageFormStyle()
+        .nativeTabBarScrolling()
         .fileImporter(isPresented: $showsFileImporter,
                       allowedContentTypes: [.javaScript, .plainText, .item],
                       allowsMultipleSelection: false,

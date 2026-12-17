@@ -525,7 +525,8 @@ private final class MixCloudsView: PlatformView {
         #else
         let ancestorHidden = false
         #endif
-        guard paletteKey != nil, window != nil, !ancestorHidden, !reduceMotion, !ProcessInfo.processInfo.isLowPowerModeEnabled else {
+        let pausesForLowPower = !isPageBackground && ProcessInfo.processInfo.isLowPowerModeEnabled
+        guard paletteKey != nil, window != nil, !ancestorHidden, !reduceMotion, !pausesForLowPower else {
             stopFlow()
             return
         }

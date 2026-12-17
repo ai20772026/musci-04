@@ -642,16 +642,13 @@ struct AggregatePageView: View {
         } ?? []
         return ScenePreservingScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.component) {
-                HStack(spacing: Theme.Spacing.control) {
-                    PlatformMark(provider: page.provider, size: 32)
+                HStack {
                     Text(page.title).font(Theme.Typography.detailTitle).lineLimit(1)
                 }
-                .padding(.horizontal, Theme.Layout.contentInset)
                 if let error = home?.scenesError, home?.scenes.isEmpty != false {
                     ErrorStateView(message: error) {
                         Task { await home?.load(force: true) }
                     }
-                    .padding(.horizontal, Theme.Layout.contentInset)
                 } else if scenes.isEmpty {
                     EmptyStateView(icon: "waveform", title: "暂无其他听歌模式")
                         .frame(minHeight: 220)
@@ -672,6 +669,7 @@ struct AggregatePageView: View {
                 }
                 PlayerClearanceSpacer()
             }
+            .padding(.horizontal, Theme.Layout.contentInset)
             .padding(.top, Theme.Layout.contentInset)
         }
         .navigationTitle(page.title)

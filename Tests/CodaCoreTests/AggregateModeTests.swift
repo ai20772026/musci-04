@@ -30,8 +30,16 @@ import Testing
         TestPlatformRegistry.withDefaults {
             #expect(AggregateMode.normalized(["qq", "bodian", "qq", "unknown"])
                     == [.qq, .bodian, .netease, .kugou, .qishui])
-            #expect(AggregateMode.normalized([]) == MusicProvider.allCases)
+            #expect(AggregateMode.normalized([]).map(\.rawValue)
+                    == ["netease", "qq", "kugou", "qishui", "bodian"])
         }
+    }
+
+    @Test func defaultPlatformOrderUsesPreferredPlatformsThenOtherPlatforms() throws {
+        let providers = try ["other", "bilibili", "migu", "kuwo", "bodian", "qishui", "kugou", "qq", "netease"]
+            .map { try #require(MusicProvider(rawValue: $0)) }
+        #expect(AggregateMode.defaultOrder(providers).map(\.rawValue)
+                == ["netease", "qq", "kugou", "qishui", "bodian", "kuwo", "migu", "bilibili", "other"])
     }
 
     @Test func listeningModesAreKeptPerAccount() throws {

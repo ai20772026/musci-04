@@ -179,6 +179,9 @@ extension View {
         #if os(iOS)
         background(SceneScrollProbe(position: nil, store: nil, page: nil,
                                     isPrimaryContent: true, searchesDescendants: true))
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                PlayerClearanceSpacer()
+            }
         #else
         self
         #endif

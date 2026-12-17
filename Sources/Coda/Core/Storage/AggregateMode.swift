@@ -56,7 +56,16 @@ final class AggregateMode: ObservableObject {
         for provider in saved.compactMap(MusicProvider.init(rawValue:)) where !result.contains(provider) && provider.isAvailable {
             result.append(provider)
         }
-        return result + MusicProvider.allCases.filter { !result.contains($0) }
+        return result + defaultOrder(MusicProvider.allCases).filter { !result.contains($0) }
+    }
+
+    nonisolated static func defaultOrder(_ providers: [MusicProvider]) -> [MusicProvider] {
+        let preferredProviderIDs = [
+            "netease", "qq", "kugou", "qishui", "bodian", "kuwo", "migu", "bilibili",
+        ]
+        let included = Set(providers)
+        let preferred = preferredProviderIDs.compactMap(MusicProvider.init(rawValue:)).filter(included.contains)
+        return preferred + providers.filter { !preferred.contains($0) }
     }
 
     /// Moves platforms in the order, as List's onMove reports it.

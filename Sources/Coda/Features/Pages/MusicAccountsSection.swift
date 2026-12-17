@@ -81,17 +81,16 @@ struct MusicAccountsSection: View {
             }
             #endif
         } header: {
+            #if os(macOS)
             HStack {
-                Text("账号管理")
                 Spacer()
-                #if os(macOS)
                 Button(isReordering ? "完成" : "排序") { setReordering(!isReordering) }
                     .font(Theme.Typography.caption.weight(.semibold))
                     .textCase(nil)
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("musicAccountsReorder")
-                #endif
             }
+            #endif
         } footer: {
             if isReordering { Text("拖动调整平台顺序，同一平台的账号一起移动。") }
         }
